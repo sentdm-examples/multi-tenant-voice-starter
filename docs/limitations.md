@@ -48,7 +48,8 @@ Not verified, and why:
 - Whether another account has voice enabled without asking support@sent.dm. The test account could create agents and read and test voice numbers without any request that was visible, and it may have been enabled earlier.
 - What a number costs. It is not known, and the number steps were run only on a demo account.
 - A tenant that brings a number its own profile holds. The first attempt fails with `BUSINESS_022`. Retrying after the number is put on the profile was not tried.
-- Audio, and calls to phones: see the browser calling checks above. The Docker image was not built or run. A Vercel deployment was made and checked, as listed above.
+- Audio, and calls to phones: see the browser calling checks above.
+- Deploy: the Docker image was built and run on 2026-12-16 against the offline mock (arm64, Postgres and SQLite). A Vercel deployment was made and checked, as listed above. A Render deploy was never seen: `render.yaml` passes Render's schema and a test, and no Render service was created. Neither deploy button was clicked, and they only work once this code is on the default branch.
 
 ## What the app leaves out
 

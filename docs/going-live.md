@@ -48,7 +48,7 @@ Set `SENT_SANDBOX=false`, restart, and create one tenant with an area code, or w
 
 ## 5. Deploy
 
-The app is one Node process with SQLite or Postgres.
+The app is one Node process with SQLite or Postgres, and it ships a Dockerfile, a Render blueprint and a Vercel configuration. The README has the Render and Vercel buttons. Whatever the host, the order is the same: deploy, register the webhook for the address the host gave you, put its secret into the host, redeploy, then create a tenant.
 
 ```bash
 docker build -t multi-tenant-voice-starter .
@@ -66,15 +66,39 @@ Variables every host needs:
 | `OPERATOR_PASSWORD` | 12 or more characters |
 | `SESSION_SECRET` | 32 or more random characters, from `openssl rand -base64 48` |
 | `SECRETS_KEY` | 32 or more random characters, kept with the database |
-| `PUBLIC_BASE_URL` | The public `https://` address |
+| `PUBLIC_BASE_URL` | The public `https://` address. Left out, it is read from `RENDER_EXTERNAL_URL` on Render and from `VERCEL_PROJECT_PRODUCTION_URL` on Vercel |
 | `DATABASE_URL` | A Postgres URL. Required for more than one instance and on Vercel |
 | `TRUST_PROXY` | `1` behind one proxy |
 | `ACCOUNT_CALL_CAP` | The concurrent call cap of your Sent account |
 | `DATABASE_POOL_MAX` | Optional. Connections one process keeps to Postgres: 5, or 3 on Vercel |
 
+### Docker
+
+The image is two stages: the build stage runs `npm run build`, and the final stage holds Next.js's standalone output and runs as the `node` user. The entrypoint makes `/app/data` writable by `node` and then drops root. `RUN chmod -R a+rX /app` makes every file readable even when the checkout has files that only their owner can read, because `COPY` keeps modes. Without it a build from such a checkout left `public/` (the font and `sw.js`) readable by root only.
+
+Checked on 2026-12-16 (Docker Desktop, arm64, against the offline mock of Sent, which the container reached through a forwarder on the host):
+
+- A build from a copy of the tree with every file at mode 600 and every directory at 700: the first build left `public/` unreadable for `node`, and after the fix `/operator`, `/sw.js` and the font answered `200`.
+- The same image with Postgres 17 in a second container and `DATABASE_URL` set, and the same image with a volume and SQLite. In both, `/healthz`, `/operator` and sign in worked, a tenant was created through the API against the mock, `Test the callback` answered `ok` (the mock reached the container's published port), two simulated calls were decided (one connected, one turned away for its country) and their signed webhooks were applied.
+- The process ran as `node` (uid 1000), the container reported `healthy`, and after `docker restart` the tenant was still there (Postgres and volume).
+- Not run: a linux/amd64 image, which is what Render builds from this Dockerfile, and a real Sent account from inside a container.
+
+### Render
+
+[`render.yaml`](../render.yaml) is a Blueprint with one Docker web service (`0.5c-512mb`, health check `/healthz`, port 3000) and one Postgres database (`0.1c-256mb`, reachable only over Render's private network). It validates against Render's published schema (`https://render.com/schema/render.yaml.json`) with 0 errors, a test parses it and checks the health path, the plans, the database link and the required variables, and the plan names match Render's Blueprint docs of 2026-12-16.
+
+- Cost, from Render's pricing page of 2026-12-16: 7 US dollars a month for the web service, 6 for the database, and 0.30 per GB a month for its storage. It is not a free tier. The free plans are left out on purpose: a free web service spins down after 15 minutes without traffic and the first call would hit a sleeping service, while Sent waits 2.5 seconds, and a free database expires 30 days after it is created.
+- `DATABASE_URL` comes from the database (`fromDatabase`, `connectionString`, the private address). `SESSION_SECRET` and `SECRETS_KEY` are generated. Keep `SECRETS_KEY` with the database, because it seals every number's callback secret.
+- `SENT_DM_API_KEY`, `OPERATOR_PASSWORD` and `SENT_DM_WEBHOOK_SECRET` are asked for at creation. The webhook secret does not exist yet, so enter a placeholder and replace it after step 4 of the Vercel list below, which is the same on Render: `npm run setup:webhook -- https://<service>.onrender.com --write-env`, then set the variable and let Render redeploy.
+- `SENT_SANDBOX` starts as `true`. Set it to `false` in the service environment when you want real profiles, agents and numbers, and turn on Auto Charge at Sent first.
+- `PUBLIC_BASE_URL` is not in the file. The service address is known only after the first deploy, and the app reads `RENDER_EXTERNAL_URL`. Set `PUBLIC_BASE_URL` for a custom domain.
+- Not observed: a deploy on Render. No Render service was created, so the first start, the private connection to the database and the health check are unseen. The Docker checks above stand in for the container, not for Render.
+
 ### Vercel
 
 The app runs on Vercel as functions: a callback, a webhook, the console and its API. There is no long lived process, so Postgres is required and the app refuses to start without `DATABASE_URL`. [`vercel.json`](../vercel.json) selects Next.js and the `iad1` region, which is next to the `aws-us-east-2` database used for the check below. Put the function and the database in the same region, because the callback has 2.5 seconds. [`.vercelignore`](../.vercelignore) keeps `.env` out of an upload.
+
+The button in the README clones the repository, adds a Neon database through the Vercel integration (it sets `POSTGRES_URL`, which the app reads when `DATABASE_URL` is empty) and asks for `SENT_DM_API_KEY`, `OPERATOR_PASSWORD`, `SESSION_SECRET`, `SECRETS_KEY` and `SENT_SANDBOX`. `SENT_DM_WEBHOOK_SECRET` is left for the second step. [`vercel.json`](../vercel.json) has no `framework` key: with `render.yaml` in the repository Vercel's CLI reads the file as a set of services, and a deploy with `"framework": "nextjs"` failed on 2026-12-16 with ``The top-level property `framework` cannot be used with `services` ``. The same tree without the key deployed to a throwaway project, which answered `/healthz` and `/sw.js` (and was deleted). The project then lists its function as a service, which was not seen to change anything. Whether the button's own flow takes the same path as the CLI was not observed.
 
 1. Create a project and a Postgres database. The pooled address of a Neon database works.
 2. Set the variables of the table above in Production. `PUBLIC_BASE_URL` can be left out: on Vercel it defaults to `https://$VERCEL_PROJECT_PRODUCTION_URL`. `TRUST_PROXY=1`.
@@ -101,10 +125,10 @@ This repository was built on 2026-12-15. See the Testing section of the README f
 
 - The test suite ran against SQLite and against Postgres, with a fake Sent client, a stub of the Sent SDK and the offline mock.
 - `npm run demo` was run and its output read. The demo creates tenants through the app's own API against the mock.
-- The Docker image was not built, because the Docker daemon was not running on the machine used. The Dockerfile is the one of the sibling messaging starter.
+- On 2026-12-16 the Docker image was built and run, with Postgres and with a volume, against the offline mock (see [Docker](#docker)). That found one bug, files unreadable for `node` when the checkout has 600 modes, which is fixed. `render.yaml` was validated against Render's schema, and the Vercel settings were checked with a throwaway deploy.
 - On 2026-12-15 the app ran against a real Sent account through a tunnel, first with `SENT_SANDBOX=true` and then with it off. Observed: the profile, agent and limit requests with `x-profile-id`, the webhook registered by `npm run setup:webhook` and its signed `call.*` deliveries, the platform setup page, retry and delete of a tenant that failed at the number step, and the shape of the account's real call records. Bugs that this found and that are fixed: the profile request lacked the required `short_name`, sandbox profiles used an id that does not exist at Sent, and a `403` was reported as a bad API key.
 - On 2026-12-16, with Auto Charge on, a tenant (agent routing, area code 208, one concurrent call, US and IN) was created through the app: status `ready`, a new number, a profile and an agent. Read back at Sent with `x-profile-id`, the number was `ACTIVE`, routed to the agent, had a callback URL, and the agent held the configured limits. `Test the callback` returned `ok`, so Sent's signed question reached `/voice/callback` and the signature check passed. A fresh webhook was registered over the tunnel and the setup page showed all four items done. [Limitations](limitations.md#what-was-checked-against-real-sent) has the full table.
 - On 2026-12-16 browser calling and a Vercel deployment were checked on the same account: a token, registration, a call turned away for its country, a call between two browser lines that completed with a price and arrived as webhooks for the tenant, and a call turned away at the concurrent call limit, locally and on Vercel. Nobody listened: the microphone was a fake device. See [calling from the browser](browser-calling.md).
-- Not observed: a phone call into the number, `agent_busy`, Sent's own `allowed_countries` on a call, audio, calls to phones, suspend, resume, rotate and reconcile on a real number, the effect of deleting a profile on its number, what a number costs, and the Docker image.
+- Not observed: a phone call into the number, `agent_busy`, Sent's own `allowed_countries` on a call, audio, calls to phones, suspend, resume, rotate and reconcile on a real number, the effect of deleting a profile on its number, what a number costs, a deploy on Render, a real click on either deploy button, and a linux/amd64 image.
 
 To finish the unobserved part: call the number from a phone. The tenant page should show the call and its status within seconds, and `Reconcile calls` fills in the caller's country. Place calls over the limit and from a country outside the list and read the reasons.

@@ -1,0 +1,48 @@
+# Render Blueprint: one Docker web service and one managed Postgres database. Neither is on a free plan, on purpose: a free web
+# service spins down after 15 minutes without traffic, and Sent waits only 2.5 seconds for the answer to a call question, so a
+# sleeping service would turn away the first call. A free Postgres database also expires after 30 days.
+#
+# PUBLIC_BASE_URL is not listed. Render gives the service its address only after the first deploy, and the app reads it from
+# RENDER_EXTERNAL_URL. Set PUBLIC_BASE_URL yourself only for a custom domain.
+databases:
+  - name: multi-tenant-voice-db
+    databaseName: platform
+    user: platform
+    plan: 0.1c-256mb
+    # Only the web service connects, over Render's private network.
+    ipAllowList: []
+
+services:
+  - type: web
+    name: multi-tenant-voice-starter
+    runtime: docker
+    plan: 0.5c-512mb
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: multi-tenant-voice-db
+          property: connectionString
+      - key: SENT_DM_API_KEY
+        sync: false
+      # The signing secret exists only after the webhook is registered for the address Render gives the service. Enter a placeholder
+      # now, then replace it as the README says.
+      - key: SENT_DM_WEBHOOK_SECRET
+        sync: false
+      - key: OPERATOR_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      # Seals the callback secret of every number in the database. Keep it with the database: a database restored with another key
+      # cannot answer calls until every number's callback secret is rotated.
+      - key: SECRETS_KEY
+        generateValue: true
+      # Sandbox mode makes Sent validate requests and create nothing. Set it to false for real profiles, agents and numbers.
+      - key: SENT_SANDBOX
+        value: "true"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: PORT
+        value: "3000"
+      - key: PLATFORM_NAME
+        value: Northwind Voice

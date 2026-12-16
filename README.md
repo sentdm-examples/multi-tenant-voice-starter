@@ -94,18 +94,48 @@ Checked on 2026-12-16 against the real account, locally and on Vercel, with head
 
 ## Deploy
 
-The app is one Node process that keeps its data in SQLite or Postgres.
+<p>
+  <a href="https://render.com/deploy?repo=https://github.com/sentdm-examples/multi-tenant-voice-starter"><img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render"></a>
+  <a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fsentdm-examples%2Fmulti-tenant-voice-starter&env=SENT_DM_API_KEY%2COPERATOR_PASSWORD%2CSESSION_SECRET%2CSECRETS_KEY%2CSENT_SANDBOX&envDescription=The%20Sent%20organization%20key%2C%20an%20operator%20password%20of%2012%20or%20more%20characters%2C%20two%20random%20secrets%20of%2032%20or%20more%20characters%20%28openssl%20rand%20-base64%2048%29%20and%20true%20or%20false%20for%20sandbox%20mode.%20SECRETS_KEY%20must%20stay%20with%20the%20database.&envLink=https%3A%2F%2Fgithub.com%2Fsentdm-examples%2Fmulti-tenant-voice-starter%2Fblob%2Fmain%2Fdocs%2Fgoing-live.md%23vercel&project-name=multi-tenant-voice-starter&repository-name=multi-tenant-voice-starter&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%7D%5D"><img src="https://vercel.com/button" alt="Deploy with Vercel"></a>
+</p>
+
+**`SENT_SANDBOX` is `true` in the Render blueprint, so a first deploy creates nothing at Sent. On Vercel the button asks you to choose it, because the app default is `false`. A new voice number also needs Auto Charge turned on in your Sent account: without it every request for a number answers `403 BUSINESS_034`, and a tenant that fails that way keeps its profile and agent and can be retried.**
+
+- Render gives you an always on Docker service and a managed Postgres database, about 13 US dollars a month at the prices on Render's pricing page on 2026-12-16: 7 for the `0.5c-512mb` web service, 6 for the `0.1c-256mb` database, and 0.30 per GB a month for its storage. It is not a free tier. A free web service sleeps after 15 minutes without traffic and Sent waits 2.5 seconds for the answer to a call, and a free database expires after 30 days. [`render.yaml`](render.yaml) is the blueprint.
+- Vercel gives you the app as functions, with a Neon Postgres database added through the Vercel integration. What it costs depends on your Vercel and Neon plans, which were not checked. [`vercel.json`](vercel.json) holds the region.
+- Docker runs anywhere: one container, with Postgres or a volume for SQLite.
+
+The buttons clone this repository, so they work once this code is on the default branch. **Not observed:** nobody has clicked either button, and a Render deploy was never seen. The blueprint passes Render's published schema with 0 errors and its plans match Render's blueprint docs of 2026-12-16, and the Vercel settings were checked with a real throwaway deploy (see [Vercel](#vercel)).
+
+### The webhook comes second
+
+Sent shows a webhook's signing secret once, when the webhook is created, and the webhook needs the public address, which a host gives you only after the first deploy. So every host takes two steps:
+
+1. Deploy. The operator console works, but `POST /webhooks/sent` answers `503` until the secret is set.
+2. From a machine that has the key, register the webhook for the address and save the secret: `npm run setup:webhook -- https://your-address --write-env`. Then put `SENT_DM_WEBHOOK_SECRET` from the printed output, or from `.env`, into the host and redeploy. On Render the variable is already in the blueprint, so replace its placeholder.
+
+Open `/operator/setup`: all four items should read done. Then create a tenant. [Going live](docs/going-live.md#5-deploy) has each host in full.
+
+### Render
+
+The button reads [`render.yaml`](render.yaml): a Docker web service on the `0.5c-512mb` plan with the health check `/healthz`, and a `0.1c-256mb` Postgres database that only the service can reach, over Render's private network. `DATABASE_URL` comes from the database. `SESSION_SECRET` and `SECRETS_KEY` are generated. `SECRETS_KEY` seals the callback secret of every number in the database, so keep it with the database: a database restored with another key cannot answer calls until each number's secret is rotated. Render asks for `SENT_DM_API_KEY`, `OPERATOR_PASSWORD` and `SENT_DM_WEBHOOK_SECRET`, and the last one does not exist yet, so enter a placeholder such as `pending` and replace it in step 2 above. `PUBLIC_BASE_URL` is not asked for: the app reads Render's `RENDER_EXTERNAL_URL`, and you set `PUBLIC_BASE_URL` only for a custom domain. No disk is needed with Postgres.
+
+### Docker
 
 ```bash
 docker build -t multi-tenant-voice-starter .
 docker run -p 3000:3000 --env-file .env -v voice-data:/app/data multi-tenant-voice-starter
 ```
 
-`--env-file` reads the variables from `.env` without quotes (`npm run init` writes one). The volume keeps the SQLite file in `/app/data`. Leave it out and set `DATABASE_URL` to use Postgres, which is required for more than one instance and on Vercel, where functions keep no files. The image checks `/healthz` every 30 seconds. Sent has to reach the app on a public https address, so set `PUBLIC_BASE_URL` to it. This repository ships no Render configuration and none was tried.
+`--env-file` reads the variables from `.env` without quotes (`npm run init` writes one). The volume keeps the SQLite file in `/app/data`. Leave it out and set `DATABASE_URL` to use Postgres, which is required for more than one instance. The image runs as the `node` user, makes everything under `/app` readable even when the checkout has files that only their owner can read, and checks `/healthz` every 30 seconds. Sent has to reach the app on a public https address, so set `PUBLIC_BASE_URL` to it.
+
+Checked on 2026-12-16 on an arm64 machine, against the offline mock of Sent: an image built from a checkout with 600 file modes served `/operator`, `/sw.js` and the font, a tenant was created and its callback test answered `ok`, simulated calls were decided and their webhooks applied, the process ran as `node` (uid 1000), and a restart kept the tenant, with Postgres 17 in a second container and with a volume for SQLite. The first build from the 600 mode copy left `public/` (the font and `sw.js`) readable by root only, so the `node` user could not have served it. That is why the Dockerfile has the `chmod`. Not run: an amd64 image, which is what Render builds.
 
 ### Vercel
 
-The app runs on Vercel as functions with a Postgres database: [`vercel.json`](vercel.json) selects Next.js and the `iad1` region, and [`.vercelignore`](.vercelignore) keeps `.env` out of an upload. On 2026-12-16 it was deployed to a Vercel project with a throwaway Neon database, registered a webhook for the production address, created a tenant with a real number, passed `Test the callback`, and took browser calls. Use the production address of the project, not the address of one deployment, because Vercel puts a sign in page in front of the latter that Sent cannot pass. `PUBLIC_BASE_URL` defaults to `https://$VERCEL_PROJECT_PRODUCTION_URL` there. [Going live](docs/going-live.md#vercel) has the steps, the timings and a bug with pooled Postgres addresses that the deploy found and fixed.
+The app runs on Vercel as functions with a Postgres database. The button adds a Neon database through the Vercel integration, which sets `POSTGRES_URL` (the app reads `DATABASE_URL` first and `POSTGRES_URL` next), and asks for `SENT_DM_API_KEY`, `OPERATOR_PASSWORD`, `SESSION_SECRET`, `SECRETS_KEY` and `SENT_SANDBOX`. `SENT_DM_WEBHOOK_SECRET` comes in the second step. [`vercel.json`](vercel.json) holds the `iad1` region, and [`.vercelignore`](.vercelignore) keeps `.env` out of an upload. There is no `framework` key on purpose: with `render.yaml` in the repository, Vercel's CLI reads the file as a set of services, and on 2026-12-16 a deploy with `"framework": "nextjs"` failed with ``The top-level property `framework` cannot be used with `services` ``, while the same tree without the key deployed and answered `/healthz` and `/sw.js`. Next.js is detected without it.
+
+On 2026-12-16 the app was deployed to a Vercel project with a throwaway Neon database, registered a webhook for the production address, created a tenant with a real number, passed `Test the callback`, and took browser calls. Use the production address of the project, not the address of one deployment, because Vercel puts a sign in page in front of the latter that Sent cannot pass. `PUBLIC_BASE_URL` defaults to `https://$VERCEL_PROJECT_PRODUCTION_URL` there. [Going live](docs/going-live.md#vercel) has the steps, the timings and a bug with pooled Postgres addresses that the deploy found and fixed.
 
 ## Screenshots
 
@@ -152,7 +182,7 @@ All settings are environment variables, usually kept in `.env`. [`.env.example`]
 | `SESSION_SECRET` | required | Signs the session cookies. At least 32 characters. Values that start with `change-me` are refused |
 | `SECRETS_KEY` | required | Encrypts each number's callback secret before it is stored. At least 32 characters. Keep it with the database |
 | `PLATFORM_NAME` | `Northwind Voice` | Name shown in the pages, up to 60 characters |
-| `PUBLIC_BASE_URL` | empty | Public address of the app, `https://` (plain `http://` only for localhost), without credentials, query or fragment. Sent is told to post to `<address>/voice/callback`, and the webhook is expected at `<address>/webhooks/sent`. Creating a tenant fails without it |
+| `PUBLIC_BASE_URL` | empty | Public address of the app, `https://` (plain `http://` only for localhost), without credentials, query or fragment. When empty it is read from `VERCEL_PROJECT_PRODUCTION_URL` on Vercel and from `RENDER_EXTERNAL_URL` on Render. Sent is told to post to `<address>/voice/callback`, and the webhook is expected at `<address>/webhooks/sent`. Creating a tenant fails without it |
 | `DEFAULT_MAX_CONCURRENT_CALLS` | `5` | Concurrent calls a new tenant starts with, 1 to 10,000 |
 | `DEFAULT_ALLOWED_COUNTRIES` | `US` | Countries a new tenant starts with, two letter codes separated by commas. `ALL` allows every country |
 | `DEFAULT_MAX_CALL_SECONDS` | `3600` | Longest call a new tenant starts with, 60 to 14400 |
@@ -226,6 +256,8 @@ multi-tenant-voice-starter/
 ├── .env.example                Every setting with its default and a comment
 ├── AGENTS.md, CONTRIBUTING.md, SECURITY.md, LICENSE
 ├── Dockerfile, docker-entrypoint.sh
+├── render.yaml                 Render Blueprint: a Docker web service and a Postgres database
+├── vercel.json, .vercelignore  The Vercel region, and what an upload leaves out
 ├── instrumentation.ts          Starts the runtime and prints the startup notices
 └── package.json, biome.json, next.config.ts, tsconfig.json
 ```
@@ -236,7 +268,7 @@ multi-tenant-voice-starter/
 npm test
 ```
 
-`npm test` runs `tsx --test --test-concurrency=1 tests/*.test.ts` against an in-memory SQLite database. It uses a fake Sent client, a stub of the Sent SDK that records every parameter, and the offline mock over real HTTP, so it never calls the Sent API. After the browser calling and Vercel work of 2026-12-16 the runner reported 456 tests: 454 passed and 2 skipped on SQLite (the two Postgres only tests). The Postgres run, all 426 tests of an earlier version on Postgres 17 on a local throwaway cluster, was not repeated since. The new schema lock test needs no database. The runs against a real Sent account on 2026-12-15 and 2026-12-16 were made by hand through the app, not by the suite, and are recorded in [limitations](docs/limitations.md#what-was-checked-against-real-sent). Set `TEST_DATABASE_URL` to run the suite against the Postgres store. The Postgres tests empty the tables of that database, so use a throwaway one:
+`npm test` runs `tsx --test --test-concurrency=1 tests/*.test.ts` against an in-memory SQLite database. It uses a fake Sent client, a stub of the Sent SDK that records every parameter, and the offline mock over real HTTP, so it never calls the Sent API. After the browser calling and Vercel work of 2026-12-16 the runner reported 471 tests: 469 passed and 2 skipped on SQLite (the two Postgres only tests). The Postgres run, all 426 tests of an earlier version on Postgres 17 on a local throwaway cluster, was not repeated since. The new schema lock test needs no database. The runs against a real Sent account on 2026-12-15 and 2026-12-16 were made by hand through the app, not by the suite, and are recorded in [limitations](docs/limitations.md#what-was-checked-against-real-sent). Set `TEST_DATABASE_URL` to run the suite against the Postgres store. The Postgres tests empty the tables of that database, so use a throwaway one:
 
 ```bash
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/platform_test npm test

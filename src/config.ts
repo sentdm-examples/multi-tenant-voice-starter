@@ -134,9 +134,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (databaseUrl && !/^postgres(ql)?:\/\//.test(databaseUrl)) problems.push('DATABASE_URL must be a Postgres connection string that starts with postgres:// or postgresql://');
   if (env.VERCEL && !databaseUrl) problems.push(VERCEL_DATABASE_MESSAGE);
 
-  // On Vercel the production address of the project is known before the first deploy. A setting of PUBLIC_BASE_URL wins over it.
+  // Two hosts know their public address before the app does. Vercel gives the production domain of the project, and Render gives the
+  // onrender.com address of the service. A setting of PUBLIC_BASE_URL wins over both, which is how a custom domain is used.
   const vercelAddress = value('VERCEL_PROJECT_PRODUCTION_URL');
-  const publicBaseUrl = parsePublicBaseUrl(value('PUBLIC_BASE_URL') ?? (vercelAddress ? `https://${vercelAddress}` : undefined), problems);
+  const hostAddress = vercelAddress ? `https://${vercelAddress}` : value('RENDER_EXTERNAL_URL');
+  const publicBaseUrl = parsePublicBaseUrl(value('PUBLIC_BASE_URL') ?? hostAddress, problems);
   const databasePoolMax = integer('DATABASE_POOL_MAX', env.VERCEL ? 3 : 5, 1, 50);
 
   const proxy = value('TRUST_PROXY') ?? '';

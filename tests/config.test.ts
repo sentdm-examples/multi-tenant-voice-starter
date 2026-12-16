@@ -113,6 +113,22 @@ describe('addresses', () => {
     assert.ok(problems({ ...base, VERCEL_PROJECT_PRODUCTION_URL: 'not a host/with space' }).some((p) => p.startsWith('PUBLIC_BASE_URL')));
   });
 
+  test('on Render the onrender.com address of the service is the public address unless PUBLIC_BASE_URL is set', () => {
+    const base = { RENDER: 'true', DATABASE_URL: 'postgres://u:p@h/db' };
+    assert.equal(load({ ...base, RENDER_EXTERNAL_URL: 'https://voice-demo.onrender.com' }).publicBaseUrl, 'https://voice-demo.onrender.com');
+    assert.equal(load({ ...base, RENDER_EXTERNAL_URL: 'https://voice-demo.onrender.com/' }).publicBaseUrl, 'https://voice-demo.onrender.com');
+    assert.equal(load({ ...base, RENDER_EXTERNAL_URL: 'https://voice-demo.onrender.com', PUBLIC_BASE_URL: 'https://voice.example.com' }).publicBaseUrl, 'https://voice.example.com');
+    assert.equal(load({ ...base, RENDER_EXTERNAL_URL: 'https://voice-demo.onrender.com', PUBLIC_BASE_URL: '' }).publicBaseUrl, 'https://voice-demo.onrender.com');
+    assert.equal(load(base).publicBaseUrl, '');
+    assert.ok(problems({ ...base, RENDER_EXTERNAL_URL: 'http://voice-demo.onrender.com' }).some((p) => p.startsWith('PUBLIC_BASE_URL')));
+  });
+
+  test('Vercel is read before Render when both are set, and neither beats PUBLIC_BASE_URL', () => {
+    const both = { VERCEL: '1', DATABASE_URL: 'postgres://u:p@h/db', VERCEL_PROJECT_PRODUCTION_URL: 'voice-demo.vercel.app', RENDER_EXTERNAL_URL: 'https://voice-demo.onrender.com' };
+    assert.equal(load(both).publicBaseUrl, 'https://voice-demo.vercel.app');
+    assert.equal(load({ ...both, PUBLIC_BASE_URL: 'https://voice.example.com' }).publicBaseUrl, 'https://voice.example.com');
+  });
+
   test('the Postgres pool is small on Vercel, where every instance holds its own, and can be set', () => {
     assert.equal(load({}).databasePoolMax, 5);
     assert.equal(load({ VERCEL: '1', DATABASE_URL: 'postgres://u:p@h/db' }).databasePoolMax, 3);
