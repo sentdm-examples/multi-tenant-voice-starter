@@ -27,7 +27,7 @@
     <text x="660" y="372">Sent API</text>
   </g>
   <g font-family="ui-monospace,Menlo,monospace" font-size="12" fill="#6b6560">
-    <text x="40" y="114">dials the tenant's number</text>
+    <text x="40" y="114">dials the number</text>
     <text x="320" y="96">limits on the agent:</text>
     <text x="320" y="114">max_concurrent_calls,</text>
     <text x="320" y="132">allowed_countries</text>
@@ -37,12 +37,12 @@
     <text x="320" y="396">verifies the signature</text>
     <text x="320" y="416">account_id names the tenant</text>
     <text x="320" y="436">applies each event id once</text>
-    <text x="660" y="94">agent_id bound to the number</text>
-    <text x="660" y="246">tenants, calls, live count</text>
+    <text x="660" y="94">agent_id on the number</text>
+    <text x="660" y="246">tenants, calls, counts</text>
     <text x="660" y="266">sealed callback secrets</text>
     <text x="660" y="286">seen event ids</text>
     <text x="910" y="246">tenants, limits, calls</text>
-    <text x="910" y="266">reasons for turned away</text>
+    <text x="910" y="266">turn away reasons</text>
     <text x="660" y="396">organization key plus</text>
     <text x="660" y="416">x-profile-id: the tenant's profile</text>
     <text x="660" y="436">agents, numbers, calls</text>
@@ -61,7 +61,7 @@
   </g>
   <g font-family="Inter,system-ui,-apple-system,'Segoe UI',sans-serif" font-size="13" fill="#130f0c">
     <text x="232" y="88">call</text>
-    <text x="560" y="88">agent number</text>
+    <text x="548" y="88">agent number</text>
     <text x="428" y="176">callback number</text>
     <text x="562" y="238">decide</text>
     <text x="440" y="326">updates the live count</text>
