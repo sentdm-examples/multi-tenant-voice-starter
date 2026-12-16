@@ -64,16 +64,12 @@ describe('minting a token', () => {
   });
 
   test('a tenant without a number, a suspended tenant and an unknown tenant get no token', async () => {
-    const blocked = await createTestApp();
-    try {
-      blocked.sent.failNext('addVoiceNumber');
-      await assert.rejects(blocked.tenants.create({ name: 'No Number Dental', routing: 'callback', forwardNumber: '+12125550199' }));
-      const failed = (await blocked.store.listTenants())[0]!;
-      await assert.rejects(blocked.tenants.voiceToken(failed.id, {}), (err: unknown) => err instanceof ApiError && err.status === 409 && err.details.code === 'no_number');
-      assert.equal(blocked.sent.ofOp('mintVoiceToken').length, 0);
-    } finally {
-      await blocked.close();
-    }
+    // The create fails at the number step, so the tenant exists with a profile and an agent and no number.
+    app.sent.failNext('addVoiceNumber');
+    await assert.rejects(app.tenants.create({ name: 'No Number Dental', routing: 'callback', forwardNumber: '+12125550199' }));
+    const failed = (await app.store.listTenants())[0]!;
+    await assert.rejects(app.tenants.voiceToken(failed.id, {}), (err: unknown) => err instanceof ApiError && err.status === 409 && err.details.code === 'no_number');
+    assert.equal(app.sent.ofOp('mintVoiceToken').length, 0);
     const { tenant } = await makeTenant(app, { routing: 'callback' });
     await app.tenants.suspend(tenant.id);
     await assert.rejects(app.tenants.voiceToken(tenant.id, {}), (err: unknown) => err instanceof ApiError && err.status === 409 && err.details.code === 'suspended');
@@ -159,18 +155,13 @@ describe('calls a browser line places', () => {
     assert.deepEqual(india.body, { action: { action: 'connectToNumber', number: '+919999900123' } });
     const calls = await app.store.listCalls(tenant.id, { limit: 5 });
     assert.equal(calls[0]?.peerCountry, 'IN');
-    const other = await createTestApp();
-    try {
-      const made = await makeTenant(other, { routing: 'callback', allowedCountries: ['US', 'IN'] });
-      const britain = await ask(other, question({ number: made.number, direction: 'outbound', from: browser(made.tenant.id, 'a'), to: { kind: 'number', number: '+442079460123' } }), made.secret);
-      assert.deepEqual(britain.body, { action: { action: 'reject', reason: 'declined' } });
-      const row = (await other.store.listCalls(made.tenant.id, { limit: 5 }))[0];
-      assert.equal(row?.decision, 'rejected');
-      assert.equal(row?.decisionReason, 'country_not_allowed');
-      assert.equal(await other.store.countLive(made.tenant.id, new Date(other.clock.now), 3900), 0);
-    } finally {
-      await other.close();
-    }
+    // The tenant holds its only slot with the call to India, and the call to Britain is still declined for its country, not turned away as busy.
+    const britain = await ask(app, question({ number, direction: 'outbound', from: browser(tenant.id, 'c'), to: { kind: 'number', number: '+442079460123' } }), secret);
+    assert.deepEqual(britain.body, { action: { action: 'reject', reason: 'declined' } });
+    const row = (await app.store.listCalls(tenant.id, { limit: 5 }))[0];
+    assert.equal(row?.decision, 'rejected');
+    assert.equal(row?.decisionReason, 'country_not_allowed');
+    assert.equal(await app.store.countLive(tenant.id, new Date(app.clock.now), 3900), 1);
   });
 
   test('a call from a browser line to the tenant\'s own number goes to the number, and on a callback tenant its inbound leg is a second call', async () => {

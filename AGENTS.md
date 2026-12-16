@@ -25,6 +25,7 @@ This repository is an open source example: a multi-tenant voice platform starter
 - Use fictional US businesses and `+1 212 555 01xx` style numbers in tests, docs and screenshots.
 - Never commit a real phone number, a live account number, a tenant or profile id from a live run, or a secret. Tests that need a secret build it at run time (`fakeSecret()` in `tests/helpers.ts`), because a contiguous `whsec_` literal trips GitHub secret scanning. The one published Standard Webhooks vector in `tests/signature.test.ts` is split in two parts for the same reason. Check with `git grep -n -E 'whsec_[A-Za-z0-9+/=]{8,}'`, which must print nothing.
 - The browser calling panel (`components/BrowserCallPanel.tsx`) places real, billed calls. Its token route mints only for a signed in operator, with the tenant's `x-profile-id` and number. `public/sw.js` must stay a copy of the file in `@sentdm/voice-client`, and a test checks that. The panel is described in `docs/browser-calling.md`: keep the two in step, and keep what was observed apart from what was not.
+- A test opens one `createTestApp()` and no second one: on Postgres every app shares the same database, and tenant ids are the same in each, so a second app collides with the first (CI caught this once).
 - The Postgres schema is created under a transaction scoped advisory lock (`createPostgresSchema`). A session scoped lock leaks behind a pooled address such as Neon's and hangs every start.
 
 ## Where things are
