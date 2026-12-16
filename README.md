@@ -1,2 +1,302 @@
-# multi-tenant-voice-starter
-Multi-tenant voice platform starter using Sent sender profiles and voice agents (TypeScript)
+<p align="center">
+  <img src="docs/banner.svg" alt="Multi-tenant voice starter: one number, voice agent and set of call limits for each customer on Sent" width="100%">
+</p>
+
+# Multi-tenant Voice Starter
+
+**An open source example of a multi-tenant voice platform on [Sent](https://sent.dm), in TypeScript and Next.js.** Each customer (tenant) gets its own Sent sender profile, its own voice agent bound to its own phone number with `agent_id`, and its own call limits: `max_concurrent_calls`, `allowed_countries` and `max_call_seconds`. An operator console onboards tenants and shows each one's live calls, the calls it turned away and why. A signed voice callback and a signed webhook enforce the limits and keep the live call count true.
+
+<p>
+  <a href="https://github.com/sentdm-examples/multi-tenant-voice-starter/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sentdm-examples/multi-tenant-voice-starter/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Node 22" src="https://img.shields.io/badge/node-22-339933?logo=node.js&logoColor=white">
+  <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white">
+  <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-000000?logo=next.js&logoColor=white">
+  <img alt="SQLite or Postgres" src="https://img.shields.io/badge/SQLite%20%7C%20Postgres-database-336791?logo=postgresql&logoColor=white">
+  <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-green.svg">
+</p>
+
+The target reader builds a platform that runs phone calls for many small businesses, such as a voice agent per dental practice or a call line per gym, and needs each customer kept apart: its own number, its own concurrency limit, its own country list, its own call history. It is the voice sibling of [multi-tenant-messaging-starter](https://github.com/sentdm-examples/multi-tenant-messaging-starter), which does the same for texts. If you have built this with Twilio subaccounts or with Vapi, [compare](docs/compare.md) lists what each platform documents for per customer limits, with sources and dates. This example contains no voice agent runtime and no tenant portal. It was run against a real Sent account in part, and [limitations](docs/limitations.md) says exactly what was and was not checked.
+
+Looking for: a multi-tenant voice agent platform starter, one phone number and agent per customer, per customer concurrent call limits, per tenant country restrictions, a Sent voice callback handler with signature verification, idempotent call webhooks. Start with [How do I give each customer their own voice agent and phone number?](docs/how-do-i-give-each-customer-their-own-voice-agent-and-number.md), [How do I limit concurrent calls per customer?](docs/how-do-i-limit-concurrent-calls-per-customer.md) and [How do I restrict calling countries per tenant?](docs/how-do-i-restrict-calling-countries-per-tenant.md)
+
+Key Sent integration files:
+
+- [`src/sent.ts`](src/sent.ts) is the only code that calls the Sent SDK. `OrganizationApi` creates and deletes sender profiles and registers the call webhook. `ProfileApi` creates agents, turns calls on for numbers and reads calls, and always sets `x-profile-id`.
+- [`src/tenants.ts`](src/tenants.ts) creates a tenant in three resumable steps (profile, agent, number), pushes limit changes to the agent before saving them, suspends, deletes and reconciles.
+- [`src/callback.ts`](src/callback.ts) answers the signed `call.request` question of each call: signature, country list, concurrent call count, then `connectToNumber` or `reject`.
+- [`src/webhook.ts`](src/webhook.ts) verifies, attributes (by `payload.account_id` and the number), deduplicates and applies the `call.*` events.
+- [`src/policy.ts`](src/policy.ts) is the pure decision: suspended, country, concurrency.
+- [`src/signature.ts`](src/signature.ts) verifies Standard Webhooks and callback signatures over the raw bytes.
+- [`src/sql-store.ts`](src/sql-store.ts) holds the atomic admission under a per tenant lock and the idempotent event application, for SQLite and Postgres.
+
+More detail is in [architecture](docs/architecture.md), [features](docs/features.md), [security](docs/security.md), [going live](docs/going-live.md), [limitations](docs/limitations.md) and the [FAQ](docs/faq.md).
+
+## Demo
+
+```bash
+git clone https://github.com/sentdm-examples/multi-tenant-voice-starter.git
+cd multi-tenant-voice-starter
+npm install
+npm run demo
+```
+
+Requires Node.js 22.13 or later. `npm run demo` needs no account, no key and no `.env` file, places no call and sends nothing to Sent. It starts an offline stand in for Sent, starts the app with a temporary database, creates three fictional tenants through the app's own API and places nine simulated calls. This is the output of a run on 2026-12-15, shortened:
+
+```text
+  Operator console   http://127.0.0.1:3000/operator
+    password         operator-demo-passphrase
+
+  Tenants
+    Maple Street Dental  +12125550100   agent     max 2 calls at once, US, CA
+    Lakeside Fitness     +13125550101   this app  max 1 call at once, US
+    Harbor Realty        +16175550102   this app  max 3 calls at once, US, GB
+
+  Simulated calls, and how each one was decided
+    Maple Street Dental  caller in New York (US): taken by the agent
+    Maple Street Dental  caller in Toronto (CA): taken by the agent
+    Maple Street Dental  third caller at the limit of 2 (US): turned away by Sent, agent_busy
+    Lakeside Fitness     member in Chicago (US): answered by this app and rung through to the desk
+    Lakeside Fitness     second caller at the limit of 1 (US): turned away by this app, busy (limit reached)
+    Lakeside Fitness     caller in London, not in the list (GB): turned away by this app, declined
+    Harbor Realty        buyer in London (GB): answered by this app and rung through to the desk
+    Harbor Realty        caller in Paris, not in the list (FR): turned away by this app, declined
+    Harbor Realty        caller who hides the number: turned away by this app, declined
+```
+
+Open the operator console to see each tenant's limits, its live calls and the reason for each call that did not connect. The Harbor Realty buyer's webhooks are delivered twice, and the call is still counted once. Ctrl+C stops the demo and deletes the temporary files.
+
+The mock plays two parts. It answers the Sent API routes the app calls, and it plays the voice gateway: it asks the app with a signed question, or hands the call to the agent, and it posts signed `call.*` webhooks. In the demo the agent's limit is enforced by the mock, the way Sent's docs describe it, and the other two tenants' limits are enforced by this app. `npm run simulate -- call <number> --peer +442079460123 --count 5` places more calls. [Where the mock differs from real Sent](docs/features.md#where-the-mock-differs-from-real-sent) lists the gaps. The most important one: it does not enforce an agent's `allowed_countries`, because Sent's docs do not say which party is matched on an inbound call.
+
+The app runs in development mode, so a page compiles the first time it opens. If port 3000 or 4010 is taken, the demo takes the next free port. `npm run demo:production` builds first and runs the demo on the production build, `npm run demo -- --production` uses an existing build, and `npm run demo -- --verbose` shows the output of the app and the mock.
+
+### Real setup
+
+```bash
+npm install
+export SENT_DM_API_KEY=your_organization_key   # or leave it out and edit .env afterwards
+npm run init -- --public-url https://your-public-url
+npm run dev
+```
+
+`npm run init` writes `.env` with generated secrets and sandbox mode on. It refuses to overwrite an existing `.env` (use `-- --force`) and never prints secrets, so read the generated operator password from `.env`. Open `/operator/setup`, then register the webhook:
+
+```bash
+npm run setup:webhook -- https://your-public-url --write-env
+```
+
+[Going live](docs/going-live.md) has the six steps from configuration to a first call on a real number.
+
+## Calling from the browser
+
+No phone? The tenant page has a `Call from the browser` panel that places a real call as the tenant's number from the operator's browser, with the voice client of Sent (`@sentdm/voice-client`). The server mints a short lived token for the signed in operator and the tenant's number, so the call is asked about on the tenant's callback and decided by the same limits. Two tabs can call each other, a call to a country outside the list is turned away, and a second call over the limit is turned away as busy. It needs `https://` or `http://localhost`.
+
+Checked on 2026-12-16 against the real account, locally and on Vercel, with headless Chromium and a fake microphone: registration, a call turned away for its country, a call between two lines that completed with a price, and a call turned away at the concurrent call limit, each with its record at Sent and on the tenant page. Nobody listened, so audio between two tabs, and calls to phones, are not verified. [Calling from the browser](docs/browser-calling.md) has what each dial exercises, what it costs and the click by click steps.
+
+## Deploy
+
+The app is one Node process that keeps its data in SQLite or Postgres.
+
+```bash
+docker build -t multi-tenant-voice-starter .
+docker run -p 3000:3000 --env-file .env -v voice-data:/app/data multi-tenant-voice-starter
+```
+
+`--env-file` reads the variables from `.env` without quotes (`npm run init` writes one). The volume keeps the SQLite file in `/app/data`. Leave it out and set `DATABASE_URL` to use Postgres, which is required for more than one instance and on Vercel, where functions keep no files. The image checks `/healthz` every 30 seconds. Sent has to reach the app on a public https address, so set `PUBLIC_BASE_URL` to it. This repository ships no Render configuration and none was tried.
+
+### Vercel
+
+The app runs on Vercel as functions with a Postgres database: [`vercel.json`](vercel.json) selects Next.js and the `iad1` region, and [`.vercelignore`](.vercelignore) keeps `.env` out of an upload. On 2026-12-16 it was deployed to a Vercel project with a throwaway Neon database, registered a webhook for the production address, created a tenant with a real number, passed `Test the callback`, and took browser calls. Use the production address of the project, not the address of one deployment, because Vercel puts a sign in page in front of the latter that Sent cannot pass. `PUBLIC_BASE_URL` defaults to `https://$VERCEL_PROJECT_PRODUCTION_URL` there. [Going live](docs/going-live.md#vercel) has the steps, the timings and a bug with pooled Postgres addresses that the deploy found and fixed.
+
+## Screenshots
+
+<table>
+  <tr><td width="50%"><img src="docs/screenshots/operator-setup.png" alt="Platform setup page with the key, the public address, the webhook secret and the call webhook"><br><sub>Platform setup checks that Sent can reach the app.</sub></td><td width="50%"><img src="docs/screenshots/operator-tenants.png" alt="Operator console with the tenant list, status pills, live calls against each limit and 30 day usage"><br><sub>The operator sees every tenant, its live calls and its limits.</sub></td></tr>
+  <tr><td width="50%"><img src="docs/screenshots/operator-create-tenant.png" alt="Create tenant form with the choice between a voice agent and this app, the limits and the number"><br><sub>A tenant is created with its own limits and number.</sub></td><td width="50%"><img src="docs/screenshots/operator-tenant-detail.png" alt="Tenant detail with the setup checks, the limits form and the usage"><br><sub>One tenant: checks, limits and usage.</sub></td></tr>
+  <tr><td colspan="2"><img src="docs/screenshots/operator-tenant-calls.png" alt="Recent calls of a tenant with the status of each call and the reason a call was turned away"><br><sub>Recent calls, with the reason for each call that did not connect.</sub></td></tr>
+</table>
+
+The screenshots are from `npm run demo` on 2026-12-15, so they show the offline mock and fictional tenants, not a real Sent account.
+
+## How it works
+
+One Next.js app serves the operator console, the JSON API, the voice callback and the webhook endpoint. Tenants, calls and processed event ids live in SQLite, or in Postgres when `DATABASE_URL` is set.
+
+<p align="center">
+  <img src="docs/flow.svg" alt="A caller dials a tenant's number. Sent hands the call to the tenant's voice agent or posts a signed question to the callback endpoint. The callback decides from the store and answers. Signed call webhooks update the live call count. The operator console reads the store and calls the Sent API with the organization key and x-profile-id." width="100%">
+</p>
+
+1. The operator creates a tenant such as Maple Street Dental. The app inserts the tenant, creates a sender profile with an idempotency key, creates a voice agent under that profile with the tenant's limits, and turns calls on for a number with `callback_url` and `agent_id`. Each step is saved before the next, so a failed tenant retries from the step that failed.
+2. A call arrives. For an agent tenant, Sent hands it to the agent and turns it away itself when the agent is at `max_concurrent_calls`. For a callback tenant, Sent posts a signed question. The app verifies it with the secret of that number, checks the country list, counts the tenant's live calls under a lock and answers within the 2.5 seconds Sent allows.
+3. Sent posts signed `call.initiated`, `call.answered`, `call.completed` and `call.failed` webhooks whose `payload.account_id` is the sender profile. The app applies each event id once, never moves a call backwards, and the live count follows.
+4. The operator sees live calls against the limit, the reason for each call that was turned away, and 30 days of usage per tenant.
+
+The guides cover the rest:
+
+- Limits are layered. Sent enforces an agent's `max_concurrent_calls` and the account's own cap (`concurrent_call_limit`, 50 by default). This app enforces the tenant's limits on every call question. The console warns when tenant limits add up to more than the account cap. See [How do I limit concurrent calls per customer?](docs/how-do-i-limit-concurrent-calls-per-customer.md)
+- `allowed_countries` is matched against the caller on an inbound call and the dialed number on a call the tenant's app places. A hidden caller fails closed. This is this app's rule, and Sent's docs do not say which party Sent matches. See [How do I restrict calling countries per tenant?](docs/how-do-i-restrict-calling-countries-per-tenant.md)
+- Isolation has four layers: a profile scoped Sent client, a callback secret per number sealed with the tenant and number as context, attribution by profile and number, and store queries scoped by tenant. See [security](docs/security.md#tenant-isolation).
+- A change of limits is written to the agent first and saved only after Sent accepts it. Sent replaces `limits` whole, so all three keys are always sent.
+- Suspending a tenant turns its calls away at once and turns its number off at Sent. Deleting one turns the number off, deletes the agent and the profile and removes the tenant.
+
+## Configuration
+
+All settings are environment variables, usually kept in `.env`. [`.env.example`](.env.example) lists each one with a comment. Invalid values stop the app at startup with one message that lists every problem.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `SENT_DM_API_KEY` | required | Sent organization API key. It stays on the server |
+| `SENT_SANDBOX` | `false` in code, `true` in `.env.example` | Only the text `true` turns sandbox mode on. Sent then validates profile requests and creates nothing, and agents and numbers of sandbox profiles are simulated locally |
+| `SENT_DM_WEBHOOK_SECRET` | empty | Signing secret of the call webhook. Several can be listed, separated by commas, during a rotation. Without it the webhook answers 503 and startup warns |
+| `OPERATOR_PASSWORD` | required | Password of the operator console. At least 8 characters, a warning under 12. Values that start with `change-me` are refused |
+| `SESSION_SECRET` | required | Signs the session cookies. At least 32 characters. Values that start with `change-me` are refused |
+| `SECRETS_KEY` | required | Encrypts each number's callback secret before it is stored. At least 32 characters. Keep it with the database |
+| `PLATFORM_NAME` | `Northwind Voice` | Name shown in the pages, up to 60 characters |
+| `PUBLIC_BASE_URL` | empty | Public address of the app, `https://` (plain `http://` only for localhost), without credentials, query or fragment. Sent is told to post to `<address>/voice/callback`, and the webhook is expected at `<address>/webhooks/sent`. Creating a tenant fails without it |
+| `DEFAULT_MAX_CONCURRENT_CALLS` | `5` | Concurrent calls a new tenant starts with, 1 to 10,000 |
+| `DEFAULT_ALLOWED_COUNTRIES` | `US` | Countries a new tenant starts with, two letter codes separated by commas. `ALL` allows every country |
+| `DEFAULT_MAX_CALL_SECONDS` | `3600` | Longest call a new tenant starts with, 60 to 14400 |
+| `DATABASE_POOL_MAX` | `5`, `3` on Vercel | Connections one process keeps to Postgres, 1 to 50 |
+| `ACCOUNT_CALL_CAP` | `50` | The concurrent call cap of your Sent account. A tenant limit cannot exceed it, and the console warns when the limits add up to more |
+| `PORT` | `3000` | HTTP port, 1 to 65535. `next dev` read it from `.env` when checked on 2026-12-15. With the default 3000 taken, it started on 3001, and `PUBLIC_BASE_URL` and the tunnel then point at the wrong port, so set a free `PORT` when you use a tunnel |
+| `TRUST_PROXY` | empty | Number of reverse proxies in front of the app, a positive whole number. The client address is the entry that many places from the right of `X-Forwarded-For`. Unset, the address is unknown and only the overall sign in limit applies |
+| `DATABASE_PATH` | `./data/platform.db` | SQLite file, used when no database URL is set |
+| `DATABASE_URL` | empty | Postgres connection string. When set, Postgres is used instead of SQLite. `POSTGRES_URL` is read when `DATABASE_URL` is empty. A remote database that requires TLS needs `?sslmode=require` |
+
+On Vercel the app refuses to start without a Postgres URL. The Sent SDK also reads `SENT_BASE_URL`, which the offline setup uses to point the app at the mock.
+
+## HTTP API
+
+The operator routes answer JSON with `Cache-Control: no-store`. A `POST`, `PATCH` or `DELETE` under `/api/` must be `application/json`. When it carries an `Origin` header, that host must be the request host, otherwise the answer is 403. Request bodies are limited to 100 KB. An error has the shape `{ "error": "...", "code"?: "...", "fix"?: "..." }`. The JSON types are in [`lib/client/types.ts`](lib/client/types.ts).
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/healthz` | none | Liveness check. It does not read the database or call Sent |
+| `POST` | `/voice/callback` | signature | Sent's `call.request` and `call.input` questions. Verified with the secret of the number in the question. Answers `connectToNumber`, `connectToUser`, `reject` or `hangup`. 401 for an unknown number or a bad signature, 409 for a call id that belongs to another tenant |
+| `POST` | `/webhooks/sent` | signature | Sent's `call.*` events. 200 for any signed event it can read or ignores, 401 for a bad signature, 503 without a configured secret, 500 only when the event could not be stored |
+| `GET` | `/api/config` | none | Public settings: platform name, sandbox flag, callback address, account cap and the defaults |
+| `GET` | `/api/operator/session` | none | Says whether the caller has a valid operator session |
+| `POST` | `/api/operator/login` | none | Signs in with `{ "password": "..." }` and sets `operator_session`. Locked after 5 failures in 5 minutes |
+| `POST` | `/api/operator/logout` | none | Clears the operator cookie |
+| `GET` | `/api/operator/setup` | operator | Platform setup: the key, the public address, the webhook secret and the call webhook, with the next step for each open item. The webhook is read from Sent and cached for 60 seconds. In sandbox mode Sent is not called |
+| `POST` | `/api/operator/setup/refresh` | operator | Reads the setup from Sent again |
+| `GET` | `/api/operator/unattributed` | operator | The last signed events that no tenant owns |
+| `GET` | `/api/operator/tenants` | operator | Lists tenants with status, limits, live calls and 30 day usage, plus totals including the committed limits against the account cap |
+| `POST` | `/api/operator/tenants` | operator | Creates a tenant: `name`, `routing` (`agent` or `callback`), optional `billing`, `greeting`, `websocketUrl`, `forwardNumber` (required for `callback`), `number` or `areaCode`, and the limits. Answers 201 with the tenant and, for an agent connected to at a `wss://` address, the one time agent signing secret. 400, 409 (`name_taken`, `number_taken`, `public_url_missing`, Sent's `BUSINESS_031`) or 502 on failure. A failed create answers with the tenant it left behind |
+| `GET` | `/api/operator/tenants/:id` | operator | Tenant detail: setup checks, limits, live count, usage and the last 25 calls |
+| `PATCH` | `/api/operator/tenants/:id` | operator | Changes `maxConcurrentCalls`, `allowedCountries` (an empty list means every country), `maxCallSeconds`, `greeting` or `forwardNumber`. Limits are written to the agent first |
+| `DELETE` | `/api/operator/tenants/:id` | operator | Turns the number off, deletes the agent and the sender profile, then the tenant. A Sent refusal keeps the tenant |
+| `GET` | `/api/operator/tenants/:id/calls` | operator | The tenant's calls, newest first. `limit` 1 to 100 (default 25) and `status` |
+| `POST` | `/api/operator/tenants/:id/retry` | operator | Retries a `failed` tenant from the step that failed. Any other state answers 409 |
+| `POST` | `/api/operator/tenants/:id/refresh` | operator | Reads the number and the agent from Sent again and notices drifted limits |
+| `POST` | `/api/operator/tenants/:id/reconcile` | operator | Reads the tenant's recent calls from `GET /v3/voice/calls` and settles calls whose end event was lost |
+| `POST` | `/api/operator/tenants/:id/suspend` | operator | Turns calls away here at once, then turns the number off at Sent |
+| `POST` | `/api/operator/tenants/:id/resume` | operator | Turns the number back on at Sent, then lifts the suspension |
+| `POST` | `/api/operator/tenants/:id/rotate-callback-secret` | operator | Rotates the number's callback secret at Sent and stores the new one |
+| `POST` | `/api/operator/tenants/:id/test-callback` | operator | Sends Sent's test question to the callback and returns `{ outcome, message }` |
+| `POST` | `/api/operator/tenants/:id/voice-token` | operator | Mints a voice token for browser line `a` to `d` (`{ "line": "a" }`, default `a`) bound to the tenant's number, and returns it as `text/plain` with the identity, number and expiry in `x-voice-*` headers. 409 without a number or while suspended |
+
+## Project layout
+
+```text
+multi-tenant-voice-starter/
+├── .github/                    CI, CodeQL, dependency review and Dependabot settings
+├── app/
+│   ├── operator/               Operator pages: sign in, tenant list, Platform setup, create form, tenant detail
+│   ├── api/[...path]/route.ts  Every /api route, handled by src/api.ts
+│   ├── voice/callback/route.ts The voice callback endpoint
+│   ├── webhooks/sent/route.ts  The call webhook endpoint
+│   ├── healthz/route.ts        Liveness check
+│   ├── error.tsx, not-found.tsx, layout.tsx, page.tsx, globals.css
+├── components/                 React components for the pages
+├── docs/                       Guides, diagrams and the screenshots
+├── lib/client/                 Browser helpers: types, fetch, formatters, form checks, the browser lines
+├── public/                     sw.js (the voice client's service worker), the Inter font and its license
+├── scripts/                    Demo runner, demo data and traffic, init, webhook setup, mock Sent, simulator, prose check
+├── src/
+│   ├── sent.ts, errors.ts                  The only code that calls the Sent SDK, and readable messages for Sent errors
+│   ├── tenants.ts, views.ts, platform.ts   Tenant lifecycle, status and checks, Platform setup
+│   ├── callback.ts, webhook.ts, call-events.ts   The two endpoints Sent calls, and the parsing of call events
+│   ├── policy.ts, countries.ts             The decision (suspended, country, concurrency), phone number countries and masking
+│   ├── signature.ts, secrets.ts            Signature verification, and sealing of callback secrets
+│   ├── api.ts, http.ts, rate-limiter.ts, sessions.ts   JSON routes, CSRF checks and body limits, sign in limiter, signed cookies
+│   ├── bootstrap.ts, config.ts, runtime.ts, next-handler.ts, next-auth.ts   Startup, validated environment, one runtime per process
+│   └── store.ts, sql-store.ts, sqlite-store.ts, postgres-store.ts   Storage interface, the SQL shared by both stores, the two connections
+├── tests/                      The test suite, the fake Sent client and the full stack helper
+├── .env.example                Every setting with its default and a comment
+├── AGENTS.md, CONTRIBUTING.md, SECURITY.md, LICENSE
+├── Dockerfile, docker-entrypoint.sh
+├── instrumentation.ts          Starts the runtime and prints the startup notices
+└── package.json, biome.json, next.config.ts, tsconfig.json
+```
+
+## Testing
+
+```bash
+npm test
+```
+
+`npm test` runs `tsx --test --test-concurrency=1 tests/*.test.ts` against an in-memory SQLite database. It uses a fake Sent client, a stub of the Sent SDK that records every parameter, and the offline mock over real HTTP, so it never calls the Sent API. After the browser calling and Vercel work of 2026-12-16 the runner reported 456 tests: 454 passed and 2 skipped on SQLite (the two Postgres only tests). The Postgres run, all 426 tests of an earlier version on Postgres 17 on a local throwaway cluster, was not repeated since. The new schema lock test needs no database. The runs against a real Sent account on 2026-12-15 and 2026-12-16 were made by hand through the app, not by the suite, and are recorded in [limitations](docs/limitations.md#what-was-checked-against-real-sent). Set `TEST_DATABASE_URL` to run the suite against the Postgres store. The Postgres tests empty the tables of that database, so use a throwaway one:
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/platform_test npm test
+```
+
+`npm run check` adds the typecheck for the app, the scripts and the tests, Biome, the prose check and `npm audit`. CI runs the suite on SQLite and on Postgres and also builds the app.
+
+The tests cover the signature check (including a published Standard Webhooks vector), `max_concurrent_calls` and `allowed_countries` decisions with a race of simultaneous calls, idempotent and out of order event handling, tenant isolation, the exact request fields sent to Sent, the limit push order, the callback and webhook over real HTTP against the mock, and the offline demo. What was run, and what was not, is in [going live](docs/going-live.md#what-was-checked) and [limitations](docs/limitations.md#not-verified-against-real-sent).
+
+## Security
+
+Details are in [docs/security.md](docs/security.md). [SECURITY.md](SECURITY.md) says how to report a problem.
+
+- Call questions and webhooks are verified over the raw bytes with a constant time comparison and a five minute replay window. An unknown number and a bad signature get the same 401.
+- Callback secrets are encrypted at rest with AES-256-GCM, bound to the tenant and number, and returned by no route. The organization key, the webhook secret and the callback secrets appear in no response and no log line.
+- Sessions are HMAC signed cookies (`HttpOnly`, `SameSite=Lax`, `Secure` on https, 12 hours) bound to the operator password. Sign in is limited to 5 failures in 5 minutes, counted before the password is checked.
+- Writes under `/api/` need `application/json` and a matching `Origin` when one is sent. Responses carry `nosniff`, `X-Frame-Options: DENY` and a strict referrer policy.
+- Not covered: per process rate limits, two factor sign in, a Content Security Policy and an audit trail.
+
+## FAQ
+
+**Can I give each customer their own phone number and voice agent with Sent?**
+
+Yes. Create a sender profile per customer, a voice agent under it, and turn calls on for a number under the same profile with `agent_id`. Every request after the profile carries your organization key and the customer's `x-profile-id`. See [the three requests](docs/how-do-i-give-each-customer-their-own-voice-agent-and-number.md).
+
+**Does `max_concurrent_calls` apply per agent or per account?**
+
+Per agent, and a call over it fails with `agent_busy`. The whole Sent account also has a concurrent call cap, 50 by default, and a call over that fails with `concurrent_call_limit`. If tenant limits add up to more than the cap, one busy tenant can use another's slots. The console shows the total next to the cap.
+
+**Does `allowed_countries` check the caller or the number dialed?**
+
+Sent's docs call it "the countries the agent may call" and do not say whether an inbound caller is matched. This app's callback checks the caller on an inbound call and the dialed number on a call the tenant's app places, and a hidden caller fails closed. Test real Sent before you rely on its own check.
+
+**Why does every tenant need its own agent, and how many can I have?**
+
+The limits live on the agent, so a shared agent would share them. Sent caps the agents of one sender profile at 20 (checked on 2026-12-15: the 21st create on one profile failed with `BUSINESS_031`, while the account held more than 20 across its profiles). Each tenant is its own profile with its own agent, so the cap does not bound the number of tenants. The app marks a tenant failed and says why if it is ever reached.
+
+**How do I test without a Sent account or a real call?**
+
+`npm run demo`. For a real account, `SENT_SANDBOX=true` has Sent validate the profile request and create nothing, and Sent's `POST /v3/channels/voice/{number}/test` sends your callback a signed test question, which the console's `Test the callback` button runs.
+
+**Does it include the voice agent?**
+
+No. It creates the agent record and binds the number. The program that talks to the caller connects to Sent as described in [Connect a voice agent](https://docs.sent.dm/start/guides/voice-agent-connect). The [ai-voice-receptionist](https://github.com/sentdm-examples/ai-voice-receptionist) example is one.
+
+More answers are in the [FAQ](docs/faq.md): signature verification in Node, duplicate and out of order webhooks, why the callback must answer in 2.5 seconds, and what a turned away caller hears.
+
+## Limitations
+
+- Checked against real Sent on 2026-12-15 and 2026-12-16, with a test account: profile, agent, limit and webhook requests, a tenant created with a new number (Auto Charge on) and read back at Sent, Sent's signed test question passing the app's signature check, the signed `call.*` sample webhook deliveries, and the shape of real call records. Browser calls then showed the callback decision, the concurrent call limit and the tenant's call webhooks at work, with a fake microphone. Not checked: a phone call into a tenant number, audio, suspend, resume, rotate and reconcile on a real number, what deleting a profile does to its number, and what a number costs. [Limitations](docs/limitations.md#what-was-checked-against-real-sent) lists each check and what is still open.
+- An agent's `allowed_countries` and the `agent_busy` and `concurrent_call_limit` behavior on real calls are unobserved. The mock enforces the first two from the docs, and not `allowed_countries`.
+- Operator console and JSON API only. No tenant users, no tenant portal, one shared operator password and no audit trail. Browser calling is for the operator and has not been heard: the checks used a fake microphone.
+- No voice agent runtime. One number per tenant.
+- The callback routes two shapes: an inbound call rings the tenant's desk, and a call the tenant's app places goes to what it dialed. No menus, recording or conference rooms.
+- A tenant's `max_call_seconds` is enforced by Sent on agent calls only.
+- No per tenant spend limit or call rate limit. The caller's country on an agent call is known only after `Reconcile calls`.
+- With SQLite, run one instance. A lost or changed `SECRETS_KEY` makes every stored callback secret unreadable.
+- Deleting a tenant deletes its Sent profile, which Sent accepts while the profile still holds an agent. What Sent does with the phone number then was not observed, so check the number in the dashboard.
+
+The full list is in [limitations](docs/limitations.md).
+
+## License
+
+[MIT](LICENSE), copyright Sent.

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 520" width="1100" height="520" role="img" aria-labelledby="t d">
+  <title id="t">Call and webhook flow</title>
+  <desc id="d">A caller dials a tenant's number. Sent either hands the call to the tenant's voice agent, which Sent limits itself, or posts a signed question to the callback endpoint of this app. The callback verifies the signature with the secret of that number, decides from the tenant's country list and live call count in the store, and answers. Sent then posts signed call webhooks, which carry the sender profile id, to the webhook endpoint. The webhook endpoint verifies them, attributes each to a tenant, applies each event id once and updates the live call count. The operator console reads the store and calls the Sent API with the organization key and an x-profile-id header.</desc>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#130f0c"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#266df0"/></marker>
+  </defs>
+  <rect width="1100" height="520" fill="#fdfcfc"/>
+  <g fill="#ffffff" stroke="#dedcdc" stroke-width="1">
+    <rect x="20.5" y="60.5" width="190" height="72" rx="12"/>
+    <rect x="300.5" y="40.5" width="240" height="112" rx="12" stroke="#266df0"/>
+    <rect x="300.5" y="190.5" width="240" height="112" rx="12" stroke="#266df0"/>
+    <rect x="300.5" y="340.5" width="240" height="112" rx="12"/>
+    <rect x="640.5" y="40.5" width="200" height="72" rx="12"/>
+    <rect x="640.5" y="190.5" width="200" height="112" rx="12"/>
+    <rect x="890.5" y="190.5" width="190" height="112" rx="12"/>
+    <rect x="640.5" y="340.5" width="440" height="112" rx="12" stroke="#266df0"/>
+  </g>
+  <g font-family="Inter,system-ui,-apple-system,'Segoe UI',sans-serif" font-size="17" font-weight="600" fill="#130f0c">
+    <text x="40" y="92">Caller</text>
+    <text x="320" y="72">Sent voice gateway</text>
+    <text x="320" y="222">POST /voice/callback</text>
+    <text x="320" y="372">POST /webhooks/sent</text>
+    <text x="660" y="72">Agent of the tenant</text>
+    <text x="660" y="222">Store</text>
+    <text x="910" y="222">Operator console</text>
+    <text x="660" y="372">Sent API</text>
+  </g>
+  <g font-family="ui-monospace,Menlo,monospace" font-size="12" fill="#6b6560">
+    <text x="40" y="114">dials the tenant's number</text>
+    <text x="320" y="96">limits on the agent:</text>
+    <text x="320" y="114">max_concurrent_calls,</text>
+    <text x="320" y="132">allowed_countries</text>
+    <text x="320" y="246">checks the number's secret</text>
+    <text x="320" y="266">country list, live count</text>
+    <text x="320" y="286">answers within 2.5 seconds</text>
+    <text x="320" y="396">verifies the signature</text>
+    <text x="320" y="416">account_id names the tenant</text>
+    <text x="320" y="436">applies each event id once</text>
+    <text x="660" y="94">agent_id bound to the number</text>
+    <text x="660" y="246">tenants, calls, live count</text>
+    <text x="660" y="266">sealed callback secrets</text>
+    <text x="660" y="286">seen event ids</text>
+    <text x="910" y="246">tenants, limits, calls</text>
+    <text x="910" y="266">reasons for turned away</text>
+    <text x="660" y="396">organization key plus</text>
+    <text x="660" y="416">x-profile-id: the tenant's profile</text>
+    <text x="660" y="436">agents, numbers, calls</text>
+  </g>
+  <g stroke="#130f0c" stroke-width="1.5" fill="none">
+    <path d="M212 96C256 96 256 96 298 96" marker-end="url(#ah)"/>
+    <path d="M542 96H638" marker-end="url(#ah)"/>
+    <path d="M420 154V188" marker-end="url(#ah)"/>
+    <path d="M542 246H638" marker-end="url(#ah)"/>
+    <path d="M842 246H888" marker-end="url(#ah)"/>
+  </g>
+  <g stroke="#266df0" stroke-width="1.5" fill="none">
+    <path d="M420 342V304" marker-end="url(#ab)" stroke-dasharray="6 5"/>
+    <path d="M540 396H638" marker-end="url(#ab)" stroke-dasharray="6 5"/>
+    <path d="M985 304V338" marker-end="url(#ab)"/>
+  </g>
+  <g font-family="Inter,system-ui,-apple-system,'Segoe UI',sans-serif" font-size="13" fill="#130f0c">
+    <text x="232" y="88">call</text>
+    <text x="560" y="88">agent number</text>
+    <text x="428" y="176">callback number</text>
+    <text x="562" y="238">decide</text>
+    <text x="440" y="326">updates the live count</text>
+    <text x="1000" y="326">calls Sent</text>
+  </g>
+  <text x="300" y="486" font-family="ui-monospace,Menlo,monospace" font-size="12" fill="#6b6560">Sent posts call.initiated, call.answered, call.completed and call.failed events as the call goes on.</text>
+</svg>
