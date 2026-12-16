@@ -1,0 +1,50 @@
+{
+  "name": "multi-tenant-voice-starter",
+  "version": "1.0.0",
+  "description": "Open source multi-tenant voice platform starter on Sent: one sender profile, voice agent, phone number and call limits per customer, in Next.js and TypeScript",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
+    "demo": "tsx scripts/demo.ts",
+    "demo:production": "npm run build && tsx scripts/demo.ts --production",
+    "init": "tsx scripts/init-env.ts",
+    "setup:webhook": "tsx --env-file=.env scripts/setup.ts webhook",
+    "simulate": "tsx --env-file=.env scripts/simulate.ts",
+    "mock:sent": "tsx --env-file=.env scripts/mock-sent.ts",
+    "lint": "biome lint .",
+    "lint:prose": "tsx scripts/lint-prose.ts",
+    "audit:deps": "npm audit --audit-level=high",
+    "check": "npm run typecheck && npm run lint && npm run lint:prose && npm test && npm run audit:deps"
+  },
+  "dependencies": {
+    "@sentdm/sentdm": "^0.57.0",
+    "@sentdm/voice-client": "^0.3.0",
+    "libphonenumber-js": "^1.12.0",
+    "next": "^16.4.6",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "^22.13.0",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.19.0",
+    "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "basic-ftp": "^6.2.6"
+  }
+}
