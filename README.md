@@ -4,7 +4,7 @@
 
 # Multi-tenant Voice Starter
 
-**An open source example of a multi-tenant voice platform on [Sent](https://sent.dm), in TypeScript and Next.js.** Each customer (tenant) gets its own Sent sender profile, its own voice agent bound to its own phone number with `agent_id`, and its own call limits: `max_concurrent_calls`, `allowed_countries` and `max_call_seconds`. An operator console onboards tenants and shows each one's live calls, the calls it turned away and why. A signed voice callback and a signed webhook enforce the limits and keep the live call count true.
+**An open source example of a multi-tenant voice platform for SaaS and agency builders, on [Sent](https://sent.dm), in TypeScript and Next.js.** Each customer (tenant) gets its own Sent sender profile, its own voice agent (or your own callback code) bound to its own phone number with `agent_id`, and its own call limits: `max_concurrent_calls`, `allowed_countries` and `max_call_seconds`. A signed voice callback and idempotent call webhooks enforce the limits and keep each customer's live call count true. An operator console onboards customers and shows their calls and the calls turned away. It runs offline with `npm run demo`, on Postgres or SQLite, and on Vercel.
 
 <p>
   <a href="https://github.com/sentdm-examples/multi-tenant-voice-starter/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sentdm-examples/multi-tenant-voice-starter/actions/workflows/ci.yml/badge.svg"></a>
@@ -15,9 +15,9 @@
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-green.svg">
 </p>
 
-The target reader builds a platform that runs phone calls for many small businesses, such as a voice agent per dental practice or a call line per gym, and needs each customer kept apart: its own number, its own concurrency limit, its own country list, its own call history. It is the voice sibling of [multi-tenant-messaging-starter](https://github.com/sentdm-examples/multi-tenant-messaging-starter), which does the same for texts. If you have built this with Twilio subaccounts or with Vapi, [compare](docs/compare.md) lists what each platform documents for per customer limits, with sources and dates. This example contains no voice agent runtime and no tenant portal. It was run against a real Sent account in part, and [limitations](docs/limitations.md) says exactly what was and was not checked.
+**Who it is for.** You are building a product that runs phone calls or voice agents for many small businesses, such as an AI receptionist per dental practice, a call line per gym, or a voice agent per agency client, and each customer needs its own number, its own concurrent call limit, its own country list and its own call history. If you have built this with Twilio subaccounts, Vapi, Retell or Telnyx, [compare](docs/compare.md) lists what each platform documents for per customer limits, with sources and dates. This example is the voice sibling of [multi-tenant-messaging-starter](https://github.com/sentdm-examples/multi-tenant-messaging-starter), which does the same for texts. It has no voice agent runtime and no customer portal; [limitations](docs/limitations.md) says what was and was not run against real Sent.
 
-Looking for: a multi-tenant voice agent platform starter, one phone number and agent per customer, per customer concurrent call limits, per tenant country restrictions, a Sent voice callback handler with signature verification, idempotent call webhooks. Start with [How do I give each customer their own voice agent and phone number?](docs/how-do-i-give-each-customer-their-own-voice-agent-and-number.md), [How do I limit concurrent calls per customer?](docs/how-do-i-limit-concurrent-calls-per-customer.md) and [How do I restrict calling countries per tenant?](docs/how-do-i-restrict-calling-countries-per-tenant.md)
+Looking for: a multi-tenant voice agent platform starter, one phone number and agent per customer, per customer concurrent call limits, per tenant country restrictions, a Sent voice callback handler with signature verification, idempotent call webhooks. Start with [How do I give each customer their own voice agent and phone number?](docs/how-do-i-give-each-customer-their-own-voice-agent-and-number.md), [How do I limit concurrent calls per customer?](docs/how-do-i-limit-concurrent-calls-per-customer.md) and [How do I restrict calling countries per tenant?](docs/how-do-i-restrict-calling-countries-per-tenant.md) Then [How do I verify a signed voice callback in Node?](docs/how-do-i-verify-a-signed-voice-callback-in-node.md), [How do I handle duplicate call webhooks?](docs/how-do-i-handle-duplicate-call-webhooks.md) and [How do I place a call from the browser as a customer's number?](docs/how-do-i-place-a-call-from-the-browser-as-a-customers-number.md)
 
 Key Sent integration files:
 
@@ -268,7 +268,7 @@ multi-tenant-voice-starter/
 npm test
 ```
 
-`npm test` runs `tsx --test --test-concurrency=1 tests/*.test.ts` against an in-memory SQLite database. It uses a fake Sent client, a stub of the Sent SDK that records every parameter, and the offline mock over real HTTP, so it never calls the Sent API. After the browser calling and Vercel work of 2026-12-16 the runner reported 471 tests: 469 passed and 2 skipped on SQLite (the two Postgres only tests). The Postgres run, all 426 tests of an earlier version on Postgres 17 on a local throwaway cluster, was not repeated since. The new schema lock test needs no database. The runs against a real Sent account on 2026-12-15 and 2026-12-16 were made by hand through the app, not by the suite, and are recorded in [limitations](docs/limitations.md#what-was-checked-against-real-sent). Set `TEST_DATABASE_URL` to run the suite against the Postgres store. The Postgres tests empty the tables of that database, so use a throwaway one:
+`npm test` runs `tsx --test --test-concurrency=1 tests/*.test.ts` against an in-memory SQLite database. It uses a fake Sent client, a stub of the Sent SDK that records every parameter, and the offline mock over real HTTP, so it never calls the Sent API. After the browser calling and Vercel work of 2026-12-16 the runner reported 475 tests: 473 passed and 2 skipped on SQLite (the two Postgres only tests). The Postgres run, all 426 tests of an earlier version on Postgres 17 on a local throwaway cluster, was not repeated since. The new schema lock test needs no database. The runs against a real Sent account on 2026-12-15 and 2026-12-16 were made by hand through the app, not by the suite, and are recorded in [limitations](docs/limitations.md#what-was-checked-against-real-sent). Set `TEST_DATABASE_URL` to run the suite against the Postgres store. The Postgres tests empty the tables of that database, so use a throwaway one:
 
 ```bash
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/platform_test npm test
@@ -314,21 +314,30 @@ The limits live on the agent, so a shared agent would share them. Sent caps the 
 
 No. It creates the agent record and binds the number. The program that talks to the caller connects to Sent as described in [Connect a voice agent](https://docs.sent.dm/start/guides/voice-agent-connect). The [ai-voice-receptionist](https://github.com/sentdm-examples/ai-voice-receptionist) example is one.
 
-More answers are in the [FAQ](docs/faq.md): signature verification in Node, duplicate and out of order webhooks, why the callback must answer in 2.5 seconds, and what a turned away caller hears.
+More answers are in the [FAQ](docs/faq.md): choosing a platform, signature verification in Node, duplicate and out of order webhooks, why the callback must answer in 2.5 seconds, and what a turned away caller hears.
 
 ## Limitations
 
-- Checked against real Sent on 2026-12-15 and 2026-12-16, with a test account: profile, agent, limit and webhook requests, a tenant created with a new number (Auto Charge on) and read back at Sent, Sent's signed test question passing the app's signature check, the signed `call.*` sample webhook deliveries, and the shape of real call records. Browser calls then showed the callback decision, the concurrent call limit and the tenant's call webhooks at work, with a fake microphone. Not checked: a phone call into a tenant number, audio, suspend, resume, rotate and reconcile on a real number, what deleting a profile does to its number, and what a number costs. [Limitations](docs/limitations.md#what-was-checked-against-real-sent) lists each check and what is still open.
-- An agent's `allowed_countries` and the `agent_busy` and `concurrent_call_limit` behavior on real calls are unobserved. The mock enforces the first two from the docs, and not `allowed_countries`.
-- Operator console and JSON API only. No tenant users, no tenant portal, one shared operator password and no audit trail. Browser calling is for the operator and has not been heard: the checks used a fake microphone.
+- Checked against real Sent on 2026-12-15 and 2026-12-16, with a test account: profile, agent, limit and webhook requests, a tenant created with a new number (Auto Charge on) and read back at Sent, Sent's signed test question passing the app's signature check, the signed `call.*` webhook deliveries of real calls, and the shape of real call records. Browser calls showed the callback decision, the concurrent call limit, Sent's own `agent_busy` and the tenant's call webhooks at work, and two browsers measured test tones crossing the call in both directions. Suspend, resume, rotate, reconcile, a limits change and delete were run on a real number. Not checked: a call from a phone, Sent's `allowed_countries` on a caller from another country, that a person hears speech, what a number costs, and a Render deploy. [Limitations](docs/limitations.md#what-was-checked-against-real-sent) lists each check and what is still open.
+- Sent's own `allowed_countries` on an inbound caller is unobserved, because it needs a caller in another country. The mock enforces `agent_busy` and the account cap from the docs, and not `allowed_countries`.
+- Operator console and JSON API only. No tenant users, no tenant portal, one shared operator password and no audit trail. Browser calling is for the operator. Its audio was measured with test tones and not heard.
 - No voice agent runtime. One number per tenant.
 - The callback routes two shapes: an inbound call rings the tenant's desk, and a call the tenant's app places goes to what it dialed. No menus, recording or conference rooms.
 - A tenant's `max_call_seconds` is enforced by Sent on agent calls only.
 - No per tenant spend limit or call rate limit. The caller's country on an agent call is known only after `Reconcile calls`.
 - With SQLite, run one instance. A lost or changed `SECRETS_KEY` makes every stored callback secret unreadable.
-- Deleting a tenant deletes its Sent profile, which Sent accepts while the profile still holds an agent. What Sent does with the phone number then was not observed, so check the number in the dashboard.
+- Deleting a tenant deletes its Sent profile, which Sent accepts while the profile still holds an agent. After it, Sent answered `404` for the number, and the number was gone from the organization's list. Whether it returns to Sent's inventory was not observed.
 
 The full list is in [limitations](docs/limitations.md).
+
+## Related examples
+
+- [multi-tenant-messaging-starter](https://github.com/sentdm-examples/multi-tenant-messaging-starter): the same tenant model for texts.
+- [ai-voice-receptionist](https://github.com/sentdm-examples/ai-voice-receptionist): a voice agent that answers a number.
+- [mid-call-messaging](https://github.com/sentdm-examples/mid-call-messaging): send a text during a call.
+- [missed-call-text-back](https://github.com/sentdm-examples/missed-call-text-back): a missed call webhook that sends a text.
+- [webhook-receivers](https://github.com/sentdm-examples/webhook-receivers): signed webhook receivers in Express, FastAPI and Gin.
+- [two-way-support-bot](https://github.com/sentdm-examples/two-way-support-bot): two way messaging with a human handoff.
 
 ## License
 

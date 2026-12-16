@@ -76,11 +76,41 @@ Sent allows 2.5 seconds per attempt, including DNS and connecting, and retries o
 
 No. A signed event it cannot use, or does not need, gets `200`. An error status makes Sent retry and, when deliveries keep failing, can turn the webhook off. Only a failure to store an event answers `500`, so that Sent delivers it again.
 
+## Before you choose a platform
+
+**How do I build a multi-tenant voice agent platform where every customer has its own phone number?**
+
+Give each customer a unit on the platform (on Sent, a sender profile), create a voice agent under it, and bind a phone number to that agent. Keep the customer id next to the number in your own database so a call or webhook can be attributed. This starter does it in three resumable steps: profile, agent, number. See [How do I give each customer their own voice agent and phone number?](how-do-i-give-each-customer-their-own-voice-agent-and-number.md).
+
+**How do I limit how many calls one customer can have at the same time?**
+
+Set the limit per customer, and make sure the sum of all customer limits does not exceed your account's ceiling, or one busy customer can use another's slots. On Sent the limit is `limits.max_concurrent_calls` on the customer's agent, and the account has its own cap (50 by default). Retell applies concurrency per workspace. Vapi measures it for the whole subscription. See [How do I limit concurrent calls per customer?](how-do-i-limit-concurrent-calls-per-customer.md) and [compare](compare.md).
+
+**How do I stop one customer from calling or receiving calls from certain countries?**
+
+Keep a country list per customer and check it on every call. On Sent, `limits.allowed_countries` is on the customer's agent, and this starter applies the same list in its callback for calls it answers. Twilio lets a subaccount inherit dialing permissions from the main project or set its own. See [How do I restrict calling countries per tenant?](how-do-i-restrict-calling-countries-per-tenant.md).
+
+**Is this a white label voice agent platform?**
+
+No. It is an example of the back end: customers, numbers, limits, callback and webhooks, with an operator console. It has no branded customer portal and no voice agent runtime. See [limitations](limitations.md).
+
+**Can I use it for an AI receptionist per business?**
+
+It creates the voice agent record and binds the number for each business. The program that talks to the caller connects to Sent as described in [Connect a voice agent](https://docs.sent.dm/start/guides/voice-agent-connect). The [ai-voice-receptionist](https://github.com/sentdm-examples/ai-voice-receptionist) example is one.
+
+**Does it run on Vercel?**
+
+Yes, with a Postgres database. It was deployed to a Vercel project on 2026-12-16 and a callback test was run against that deployment. See [Going live](going-live.md#vercel).
+
+**How do I verify a signed voice callback in Node, and how do I handle duplicate call webhooks?**
+
+See [How do I verify a signed voice callback in Node?](how-do-i-verify-a-signed-voice-callback-in-node.md) and [How do I handle duplicate call webhooks?](how-do-i-handle-duplicate-call-webhooks.md).
+
 ## What it is and is not
 
 **Is this a Twilio or Vapi alternative?**
 
-It is an example of a multi-tenant platform on Sent's voice API. [Compare](compare.md) lists what Sent, Twilio subaccounts and Vapi document for per customer limits, with dates and sources. It contains no agent runtime and no tenant portal.
+It is an example of a multi-tenant platform on Sent's voice API. [Compare](compare.md) lists what Sent, Twilio subaccounts, Vapi, Retell and Telnyx document for per customer limits, with dates and sources. It contains no agent runtime and no tenant portal.
 
 **Does it include the voice agent itself?**
 
