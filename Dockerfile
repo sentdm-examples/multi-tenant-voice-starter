@@ -16,7 +16,9 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
 COPY docker-entrypoint.sh ./
-RUN chmod +x docker-entrypoint.sh && mkdir -p /app/data
+# A checkout can hold files that only their owner may read (mode 600), and COPY keeps modes. The app runs as the node user, so
+# everything under /app has to be readable and every directory searchable, or public/ (the font and sw.js) answers 500.
+RUN chmod -R a+rX /app && chmod +x docker-entrypoint.sh && mkdir -p /app/data
 VOLUME /app/data
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://localhost:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
