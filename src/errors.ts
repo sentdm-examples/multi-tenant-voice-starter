@@ -26,7 +26,7 @@ const CODE_FIXES: Record<string, string> = {
   CONFLICT_014: 'A number of the tenant still routes calls to the agent. The app unbinds it first, so retry the delete.',
   CONFLICT_007: 'Sent will not turn off the default line for app calls while other voice numbers are active.',
   AUTH_005: 'The organization is not onboarded. Finish KYC and add a payment method in the Sent dashboard, then try again.',
-  BUSINESS_023: 'The account has no active voice number yet, so Sent cannot test a callback. Finish creating the tenant first.',
+  BUSINESS_023: 'Sent has no active voice number to test: the number is turned off (a suspended tenant) or the account has none yet. Resume the tenant or finish creating it.',
   BUSINESS_034:
     'Sent will not give this account a new voice number until the account is ready: the answer lists what is missing, for example auto-charge. Turn it on in the Sent dashboard billing settings, then retry the tenant.',
 };
@@ -50,6 +50,14 @@ export const explainCallFailure = (reason: string | null | undefined): string | 
 
 export function explainCode(code: string | null | undefined): string | null {
   return (code && CODE_FIXES[code]) || null;
+}
+
+// Sent answers a change that equals what the agent already holds with 400 VALIDATION_001 "The body changes nothing." (seen live, 2026-12-16).
+// The agent is then already as asked, which is not a failure for an app that only wants it so.
+export function isNoChange(err: unknown): boolean {
+  if (!(err instanceof SentDm.BadRequestError)) return false;
+  const body = (err.error ?? {}) as ErrorBody;
+  return body.error?.code === 'VALIDATION_001' && /changes nothing/i.test(body.error?.message ?? '');
 }
 
 // The reasons Sent gives for refusing a request, as one readable text. Null when the error is not a 400, 403 or 422.

@@ -341,6 +341,8 @@ export function createTenants(deps: TenantsDeps) {
   async function testCallback(tenantId: string): Promise<CallbackTest> {
     const tenant = await require_(tenantId);
     if (!tenant.number) throw new ApiError(409, 'This tenant has no number yet.', { code: 'no_number' });
+    // Observed live: Sent answers BUSINESS_023 ("Phone calls are not enabled for this account") for the test of a number it has turned off.
+    if (tenant.suspended) throw new ApiError(409, 'This tenant is suspended, so its number is turned off at Sent and Sent will not test it. Resume it first.', { code: 'suspended' });
     try {
       return await profileOf(tenant).testCallback(tenant.number);
     } catch (err) {

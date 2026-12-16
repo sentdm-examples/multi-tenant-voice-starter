@@ -107,7 +107,9 @@ export function BrowserCallPanel({ tenant }: { tenant: TenantDetail }) {
       client.current = created;
       setPhase('registered');
     } catch (error) {
-      note(`Could not register: ${detail(error)}`);
+      const unknown = error instanceof Error && 'code' in error && error.code === 'UNKNOWN';
+      // Both causes seen live give UNKNOWN: a private window (Chrome has no push there) and Sent's limit of 5 new registrations an hour for one identity.
+      note(`Could not register: ${detail(error)}${unknown ? ' This happens in a private window, and after five new registrations of one line within an hour. Use a normal window, or pick another line.' : ''}`);
       setPhase('idle');
     }
   };

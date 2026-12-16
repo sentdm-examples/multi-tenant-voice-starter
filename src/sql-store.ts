@@ -541,12 +541,15 @@ export class SqlStore implements Store {
         // Sent's record is the source of truth for the state, so a live call that Sent shows as ended stops counting.
         // A call this app rejected stays rejected, because Sent reports that as failed with reason rejected.
         const status: CallStatus = existing.status === 'rejected' ? 'rejected' : isFinal(existing.status) && !isFinal(record.status) ? existing.status : record.status;
+        // A call Sent still lists as live, with nothing new in it, must not look freshly updated: `updated_at` is what ends the count of a
+        // call whose end event never came, so reading it again at Sent would keep a dead call counted for as long as someone reconciles.
+        const progressed = status !== existing.status || (record.endedAt !== null && existing.ended_at === null);
         await tx.run(
           `UPDATE calls SET status = ?, direction = COALESCE(direction, ?), mode = COALESCE(mode, ?), agent_id = COALESCE(agent_id, ?),
              peer_country = COALESCE(peer_country, ?), peer_masked = COALESCE(peer_masked, ?), failure_reason = COALESCE(failure_reason, ?),
              duration_seconds = COALESCE(duration_seconds, ?), price = COALESCE(price, ?), ended_at = COALESCE(ended_at, ?), updated_at = ?
            WHERE id = ? AND tenant_id = ?`,
-          [status, record.direction, record.mode, record.agentId, record.peerCountry, record.peerMasked, record.failureReason, record.durationSeconds, record.price, record.endedAt, at, record.id, tenantId],
+          [status, record.direction, record.mode, record.agentId, record.peerCountry, record.peerMasked, record.failureReason, record.durationSeconds, record.price, record.endedAt, progressed ? at : existing.updated_at, record.id, tenantId],
         );
         return 1;
       });

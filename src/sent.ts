@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import SentDm from '@sentdm/sentdm';
 import type { Call } from '@sentdm/sentdm/resources/voice/calls/calls';
 import type { VoiceAgent } from '@sentdm/sentdm/resources/voice/agents';
+import { isNoChange } from './errors';
 import { countryOf, maskNumber } from './countries';
 import type { TenantLimits } from './policy';
 import type { BillingMode, CallStatus, SentCallRecord } from './store';
@@ -363,8 +364,13 @@ export function createSent(config: { sandbox: boolean }, client: SentDm = new Se
         },
 
         async updateAgent(agentId, change) {
-          const response = await client.voice.agents.update(agentId, { ...agentBody(change), sandbox, ...scope });
-          return toAgent(response.data);
+          try {
+            const response = await client.voice.agents.update(agentId, { ...agentBody(change), sandbox, ...scope });
+            return toAgent(response.data);
+          } catch (err) {
+            if (!isNoChange(err)) throw err;
+            return toAgent((await client.voice.agents.retrieve(agentId, scope)).data);
+          }
         },
 
         async getAgent(agentId) {

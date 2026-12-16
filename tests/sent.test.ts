@@ -194,6 +194,23 @@ describe('the voice number', () => {
   });
 });
 
+describe('an agent change Sent says changes nothing', () => {
+  test('is read back from Sent instead of failing, because the agent is already as asked', async () => {
+    // Seen live on 2026-12-16: 400 VALIDATION_001 "The body changes nothing." when the agent already held the limits.
+    const refusal = new SentDmClient.BadRequestError(400, { error: { code: 'VALIDATION_001', message: 'The body changes nothing.' } }, 'm', new Headers());
+    stub.client.voice.agents.update = (() => Promise.reject(refusal)) as never;
+    const agent = await createSent({ sandbox: false }, stub.client).forProfile('profile-1').updateAgent('agent_1', { limits });
+    assert.equal(agent.id, 'agent_1');
+    assert.equal(lastArgs('agents.retrieve')[0], 'agent_1');
+  });
+
+  test('any other 400 is still an error', async () => {
+    const refusal = new SentDmClient.BadRequestError(400, { error: { code: 'VALIDATION_001', message: 'The agent is invalid' } }, 'm', new Headers());
+    stub.client.voice.agents.update = (() => Promise.reject(refusal)) as never;
+    await assert.rejects(createSent({ sandbox: false }, stub.client).forProfile('profile-1').updateAgent('agent_1', { limits }), /invalid/);
+  });
+});
+
 describe('x-profile-id', () => {
   test('is on every voice request of a profile scoped client', async () => {
     const api = createSent({ sandbox: false }, stub.client).forProfile('profile-7');

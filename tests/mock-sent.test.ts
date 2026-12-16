@@ -156,6 +156,12 @@ describe('the SDK against the mock', () => {
     const result = await stack.tenants.testCallback(tenant.id);
     assert.equal(result.outcome, 'http_error');
   });
+
+  test('the test endpoint is refused here for a suspended tenant, whose number Sent has turned off', async () => {
+    const tenant = await create(FITNESS);
+    await stack.tenants.suspend(tenant.id);
+    await assert.rejects(stack.tenants.testCallback(tenant.id), (err: unknown) => err instanceof ApiError && err.status === 409 && err.details.code === 'suspended');
+  });
 });
 
 describe('calls to an agent tenant', () => {

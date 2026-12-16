@@ -363,6 +363,14 @@ describe('upsertSentCalls', () => {
     assert.equal((await store.getCall('t1', 'new'))?.peerCountry, 'US');
   });
 
+  test('reading a call Sent still lists as live does not restart the clock that ends its count', async () => {
+    await seed(1);
+    await admit('t1', 'stuck', T0, 5);
+    await store.upsertSentCalls('t1', [record('stuck', 'initiated')], at(3000));
+    assert.equal(await store.countLive('t1', at(3000), 3900), 1);
+    assert.equal(await store.countLive('t1', at(3950), 3900), 0);
+  });
+
   test('a call this app rejected stays rejected when Sent lists it as failed', async () => {
     await seed(1);
     await admit('t1', 'c1', T0, 1, 'country_not_allowed');
