@@ -2,6 +2,8 @@
 
 Set `limits.allowed_countries` on the tenant's voice agent to a list of ISO 3166-1 alpha-2 codes, and apply the same list in your callback for calls your own code answers. Leaving the field out allows every country. An empty list is refused by Sent.
 
+Platforms handle a per customer country list differently. A Twilio subaccount can inherit the main project's dialing permissions or have its own ([dialing permissions](https://www.twilio.com/docs/voice/api/dialing-permissions-resources), read on 2026-12-17), and [compare](compare.md) lists the others. On Sent, the list lives on the customer's voice agent, as the first sentence says.
+
 ## What Sent documents
 
 On a voice agent, `limits.allowed_countries` is "ISO 3166-1 alpha-2 codes of the countries the agent may call". Sent requires at least one code when the field is sent and counts a code listed twice once. A transfer is checked against `transfer_targets`, not against this list. Sent's docs do not say whether an inbound caller's country is also matched, so test it on a number you control before you rely on it.
