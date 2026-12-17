@@ -123,3 +123,7 @@ No. The agent's `transcripts.store` stays at Sent's default of `false`, the app 
 **Can a tenant sign in and see its own calls?**
 
 Not in this app. There is an operator console and a JSON API, no tenant users. [Limitations](limitations.md) says what adding one would take. Tenant isolation here is about data and credentials: separate profiles, separate secrets, and queries scoped by tenant.
+
+**What should I test by hand before I trust this repo?**
+
+The [manual test plan](manual-test-plan.md) has a ten minute offline smoke test, the live test with a real Sent account, and the checks that only a person can make: hearing the audio between two tabs, a call from a handset, a call from another country, and a deploy from each button. It also lists what a number and a call cost.

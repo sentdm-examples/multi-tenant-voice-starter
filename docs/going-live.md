@@ -1,6 +1,6 @@
 # Going live
 
-A path from the offline demo to a first real tenant. Steps 1 to 4 were run against a real Sent account on 2026-12-15 and 2026-12-16, up to and including the signed callback test. A phone call into the number was not placed. Each step says what to look for. [What was checked](#what-was-checked) lists what was run and what was not.
+A path from the offline demo to a first real tenant. Steps 1 to 4 were run against a real Sent account on 2026-12-15 and 2026-12-16, up to and including the signed callback test. A phone call into the number was not placed. Each step says what to look for. [What was checked](#what-was-checked) lists what was run and what was not, and the [manual test plan](manual-test-plan.md) has the exact live test with a real number, what to dial and what to look for.
 
 ## What you need
 
@@ -132,11 +132,6 @@ This repository was built on 2026-12-15. See the Testing section of the README f
 - On 2026-12-16 browser calling and a Vercel deployment were checked on the same account: a token, registration, a call turned away for its country, a call between two browser lines that completed with a price and arrived as webhooks for the tenant, and a call turned away at the concurrent call limit, locally and on Vercel. A second pass the same day measured audio with two browsers and test tones (right pitch, both ways, locally and on Vercel), ringing (20 of 20 calls reached the other tab), a call to the tenant's own number with a test agent connected, Sent's `agent_busy`, suspend, resume, rotate and reconcile on a real number, a limits change read back at Sent, the effect of deleting a tenant, and the cold start of the callback on Vercel. That pass found three bugs, all fixed: a suspended tenant's callback test gave a wrong explanation, a limits change that Sent said changed nothing was reported as an error, and reconcile restarted the clock of a stuck call. See [calling from the browser](browser-calling.md) and the [limitations table](limitations.md#what-was-checked-against-real-sent).
 - Not observed: a phone call into the number, Sent's own `allowed_countries` on a call from another country, that a person hears speech, a forwarded call to a real phone, what a number costs, a deploy on Render, and a real click on either deploy button.
 
-## Check it yourself in 5 minutes
+## Check it yourself
 
-1. Listen to a call between two tabs. Open the tenant, open it again in a second tab, register line `A` in one and line `B` in the other with headphones on, press `Call` in the first, `Answer` in the second, and talk. This is the one thing the tone test could not show.
-2. Call the tenant's number from a phone. The tenant page shows the call within seconds. On an agent tenant, connect an agent first or the call ends as `agent_unreachable`.
-3. To check Sent's own `allowed_countries`, call the number from a phone in a country that is not on the tenant's list and read the call record. Sent's docs do not say whether the caller or the number is matched, and no test could place that call.
-4. For a callback tenant that forwards to a desk phone, call the number and check that the desk phone rings. Use a desk number you hold.
-
-To finish the unobserved part: place those calls, then press `Reconcile calls`, which fills in the caller's country, and read the reasons of any call turned away.
+What was not observed needs a person with headphones and a phone. [What should I test by hand before I trust this repo?](manual-test-plan.md) lists each check with its commands, its expected result and its cost. To finish the unobserved part, place those calls, press `Reconcile calls` (it fills in the caller's country) and read the reasons of any call turned away.

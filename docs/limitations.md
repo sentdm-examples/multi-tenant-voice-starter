@@ -1,6 +1,6 @@
 # Limitations
 
-What this example does not do, and what it did not verify. Read it before you build on it.
+What this example does not do, and what it did not verify. Read it before you build on it. The checks that were never made, and how to make them, are in the [manual test plan](manual-test-plan.md).
 
 ## What was checked against real Sent
 
