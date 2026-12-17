@@ -2,6 +2,8 @@
 
 The tenant page has a panel, `Call from the browser`, that places a real call as the tenant's number from the operator's browser. It exists so that the tenant's callback, its limits and its webhooks can be tried without a phone. It uses Sent's voice client, [`@sentdm/voice-client`](https://docs.sent.dm/sdks/voice), and the flow of [Calls From Your App](https://docs.sent.dm/start/guides/in-app-calls).
 
+This panel needs a real Sent account. In `npm run demo` it is on the page, but the voice client talks to Sent's own servers and the offline mock does not stand in for them. On 2026-12-17, in Chromium with notifications allowed, `Register this tab` against the demo asked the app for a token, which the mock issued, and then ended with `Could not register: TOKEN_INVALID` after the client's token exchange to `api.sent.dm` answered `401`. With notifications blocked the panel says so and sends nothing. The one request to Sent in the first case carries only the mock's token.
+
 ## How it works
 
 1. The operator signs in and opens a tenant that has a number. The panel needs a secure context: `https://`, or `http://localhost`. Over plain http the browser hides the microphone and the service worker, and the panel says so.
