@@ -1,0 +1,66 @@
+# Calling from the browser
+
+The tenant page has a panel, `Call from the browser`, that places a real call as the tenant's number from the operator's browser. It exists so that the tenant's callback, its limits and its webhooks can be tried without a phone. It uses Sent's voice client, [`@sentdm/voice-client`](https://docs.sent.dm/sdks/voice), and the flow of [Calls From Your App](https://docs.sent.dm/start/guides/in-app-calls).
+
+This panel needs a real Sent account. In `npm run demo` it is on the page, but the voice client talks to Sent's own servers and the offline mock does not stand in for them. On 2026-12-17, in Chromium with notifications allowed, `Register this tab` against the demo asked the app for a token, which the mock issued, and then ended with `Could not register: TOKEN_INVALID` after the client's token exchange to `api.sent.dm` answered `401`. With notifications blocked the panel says so and sends nothing. The one request to Sent in the first case carries only the mock's token.
+
+## How it works
+
+1. The operator signs in and opens a tenant that has a number. The panel needs a secure context: `https://`, or `http://localhost`. Over plain http the browser hides the microphone and the service worker, and the panel says so.
+2. `Register this tab` asks the app for a voice token with `POST /api/operator/tenants/:id/voice-token`. The route needs the operator session. It calls `POST /v3/voice/tokens` with the organization key and the tenant's `x-profile-id`, with the identity `op-<tenant id>-<line>`, the tenant's own number and a lifetime of 300 seconds, and returns the token as text. The key never reaches the browser. The SDK asks for a new token at 80% of the lifetime.
+3. The SDK registers the page and the service worker [`public/sw.js`](../public/sw.js), a copy of the file the SDK ships (a test checks that they match). Registering also asks the browser for the notification permission, which is how a call placed to this tab reaches it.
+4. `Call` opens the microphone and places the call. Sent asks the tenant's callback what to do, with `number` set to the tenant's number, `direction` `outbound`, `from` the browser identity and `to` what was dialed. The callback decides it with the same code as every other call: the dialed country against the tenant's list, the tenant's concurrent calls, suspended or not. Then it answers `connectToUser` for another browser line or `connectToNumber` for a phone.
+5. The call is a record at Sent and sends `call.*` webhooks with the tenant's profile id, so it shows on the tenant page with its status, length and price, and counts against the live limit until it ends.
+
+The microphone is allowed for this site by the `Permissions-Policy` header (`microphone=(self)`). Camera and location stay off.
+
+## Four lines, two pairs
+
+A tab picks a line, `A` to `D`. Each line is one voice identity bound to the tenant's number. The lines come in pairs: `A` and `B` call each other, and so do `C` and `D`. A second pair is there so that one operator can hold two calls at once, which is how the concurrent call limit is tried.
+
+## What to dial
+
+| Dial | What it exercises | Cost |
+| --- | --- | --- |
+| The partner line, in another tab | The token, the registration, a signed question on the tenant's callback, `connectToUser`, the live count, and the call webhooks. Real audio between two tabs | Billed by the minute. Observed on 2026-12-16: one minute at 0.018 (USD, from the call record) for a call of 7 to 19 seconds |
+| A phone number outside the tenant's countries | The country rule. The callback answers `reject` before anything rings, and the call ends as `failed` with `rejected` at Sent | Nothing |
+| A second pair, while the first call is live and the limit is 1 | The concurrent call limit. The callback answers `reject` with `busy`, the console shows `Turned away at the concurrent call limit.` | Nothing for the turned away call |
+| A phone number in a listed country | The callback answers `connectToNumber` and Sent dials it, from the tenant's number | Billed by the minute at the destination's rate. It rings that phone, so use a number you hold. Not tried |
+| The tenant's own number | The call leaves through the phone network and comes back to the number. On an agent tenant the agent answers it, and with no agent connected the call fails or goes to the fallback. On a callback tenant its inbound leg is a second call against the limit, so the limit has to be 2 or more | Billed on both legs. Observed on 2026-12-16: 0.012 for the leg out of the browser and 0.018 for the leg that reached the agent, one billed minute each, 0.030 in all |
+
+Other designs were considered and not built. A browser identity bound to another of the account's numbers would send its questions to that number's callback, so nothing of this tenant would be tried. A token bound to the tenant's number is the only way to reach the tenant's callback from a browser.
+
+## What was observed
+
+On 2026-12-16, against the real Sent account, with headless Chromium and a fake microphone and speaker (`--use-fake-device-for-media-stream`), on a local app behind a tunnel and on the Vercel deployment:
+
+- A token was minted for the tenant's number. Registration worked, with the number shown as the one calls go out from.
+- A call to `+442079460123` from a tenant that allows US and IN was turned away by the callback. The call record at Sent was `FAILED` with `failure_reason: "rejected"`, and the console showed the country reason.
+- Line `A` called line `B`, which answered. Both tabs reported `connected`, then `completed` after the hang up. The Sent record was `COMPLETED`, with a duration and a price, and the console showed the same after the webhooks. Sent asked the callback once for that call.
+- With a limit of 1 and a call live between `C` and `D`, a call from `A` to `B` was turned away at the concurrent call limit, and the Sent record was `FAILED` with `rejected`.
+- Registering with notifications blocked failed with the sentence "An unexpected calling error occurred." and nothing else that says why. The panel now says that notifications are blocked.
+- Registering in a private (incognito) window fails the same way, because Chrome has no Push API there. A browser profile that registers for the first time creates a new instance at Sent, and Sent refused the sixth within an hour with `429`, `Instance creation rate exceeded (count 5 >= limit 5, interval/window: 3600s)`. The SDK reports that as the same unhelpful `UNKNOWN`, and the panel now says what the two usual causes are. A browser profile that is kept registers again without creating an instance. Lines `C` and `D` registered while `A` was refused.
+- When the microphone was refused, `Call` showed `MEDIA_PERMISSION_DENIED. Microphone permission was denied.` in the log and placed no call.
+- Audio. Two headless Chromium windows on one machine, one with a 440 Hz tone as its microphone and one with 880 Hz, held a call between line `A` and line `B`. Each window measured the remote audio track with an analyser: the window that sent 440 Hz heard a peak at 445 Hz and the other heard 891 Hz, at the same level (RMS 0.038), with 318 to 352 packets received and none lost and a jitter of 0.001 s or less. The same result came from a local app behind a tunnel and from the Vercel deployment. This shows that sound crosses the call in both directions at the right pitch. The connection statistics report a round trip of 0 to 1 ms, so the two windows probably exchanged media directly on the machine, and this does not measure the path over a real network. It does not show that a person hears speech.
+- Ringing. Twelve calls from line `C` to line `D` on the local app, eight declined and four answered: all twelve reached the other tab, 1.8 s at the quickest, 2.8 s in the middle and 4.4 s at the slowest. The four answered calls connected after 3.2 to 4.7 s. On Vercel, eight calls: all eight rang, 1.8 s at the quickest, 2.9 s in the middle and 8.2 s at the slowest. In a first Vercel run the other tab was told of the call 13 s after it was placed, and by then the caller's tab had reported `noAnswer`. One of four earlier attempts locally ended `NO_ANSWER` at Sent after about ten seconds. A slow first ring happens, so ring again before suspecting the app.
+- The tenant's own number. A call from line `C` to the tenant's number made two call records at Sent: an `inapp` leg from the browser identity to the number, and an `agent` leg from the number to the number. With no agent connected, the agent leg ended `FAILED` with `agent_unreachable` after 2 s and the browser got `Call ended as failed`. With a test agent connected to Sent's `wss://voice.sent.dm/v1/agents/connect` (it answered the pings and said nothing), the call connected, Sent sent `session.start`, and the agent got `session.end` with `caller_hung_up` when the browser hung up. Billed 0.012 plus 0.018.
+- A stuck call counts until it ends or goes stale. A call between two browser lines whose windows were closed without hanging up was still `INITIATED` at Sent more than 25 minutes later and counted as live here. With a limit of 1, every later call to the tenant was turned away at the concurrent call limit until the call went stale after `max_call_seconds` plus five minutes. A tenant with the default 3600 seconds would have been blocked for over an hour. Lowering `max_call_seconds` to 60 cleared it. Reading the call again with `Reconcile calls` no longer extends that time (a bug, fixed: it used to restart the clock each time Sent still listed the call as live).
+
+What this did not show: that a person hears speech. The tone shows the path and the level, not intelligibility. Calls to phones were not placed.
+
+## Try it by hand
+
+1. Open the console, sign in, and open the tenant. Press `Test the callback` once and expect `ok`.
+2. In tab 1, leave `This tab is` on `Browser line A` and press `Register this tab`. Allow notifications when the browser asks. The log reads `Registered. Calls placed here go out from <the tenant's number>.`
+3. Open the same tenant in tab 2, choose `Browser line B`, and register it too. Use headphones in both, or the tabs will hear each other through the speakers.
+4. In tab 1, leave `Call` on the partner line and press `Call`. Allow the microphone. Tab 2 shows `Incoming call from op-...-a`: press `Answer` and allow the microphone. Talk, then press `Hang up`.
+5. On the tenant page the call shows within a few seconds as `Completed`, with its length and price. If tab 2 shows nothing after ten seconds, press `Hang up` in tab 1 and call again.
+6. To see a country turned away, choose `A phone number` in tab 1, type `+442079460123` and press `Call`. The call fails at once and the tenant page lists it as `Turned away: the other party's country is not in the allowed list.` Nothing rings and nothing is charged.
+7. To see the concurrent call limit with a limit of 1, register tabs 3 and 4 as `C` and `D`. Hold the `A` to `B` call, call from `C` to `D`, and read `Turned away at the concurrent call limit.`
+
+## Limits of the panel
+
+- Operator only. A token is bound to one tenant's number, and there are no tenant users.
+- Minting a token binds its identity to the number. The four identities of a tenant are bound again each time a token is minted.
+- A call to a phone is billed and has no length limit here, because the callback contract has none for `connectToNumber`; Sent caps the leg by the balance. `max_call_seconds` is enforced by Sent on agent calls only.
+- The SDK's `pubnub` dependency is aliased to its browser build in `next.config.ts`, because the server render of a client component resolves its imports and the Node build of `pubnub` cannot be bundled.
