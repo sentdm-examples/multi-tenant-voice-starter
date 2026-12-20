@@ -57,7 +57,16 @@ On 2026-12-20 a person (the user, not an automated test) listened to a real call
 - The call ended `completed`, 31 seconds long, with a price, as a new Completed row on the tenant page (Sent's record). The ring reached the other window after 4.2 seconds.
 - Two tabs of one Chrome profile also work. Lines `C` and `D` in two tabs of the same profile connected, and `Answer` appeared after 5.4 seconds.
 
-What this is: synthesized speech, played into the call by each window's fake microphone, heard by a person. What it is not: a human voice into a real microphone, or a call to or from a handset. Those are still unverified.
+What this is: synthesized speech, played into the call by each window's fake microphone, heard by a person. What it is not: a human voice into a real microphone.
+
+### Two real phone calls from the panel
+
+On 2026-12-20 a person also answered two real phone calls rung from the panel on the same tenant (callback routing, a real front desk phone, limit 3), driven by a visible Chrome window whose fake microphone played a spoken phrase.
+
+1. Target `A phone number`, the person's own phone. It connected when answered. Speech level audio came back from the phone (22 of 125 samples, peak 0.15). Sent's record: `completed`, 27 s, price 0.0492, an international leg. That amount is observed, not a published price.
+2. Target `This tenant's own number`. The call left through the phone network and came back into the tenant's number. Sent asked the app, the app (callback routing) forwarded the inbound leg to the front desk phone, and the person answered. Speech level audio came back (42 of 125 samples, peak 0.27, two remote audio tracks). Sent's records: two legs, outbound `completed`, 25 s, price 0.012, and inbound `completed`, 24 s, price 0.0672.
+
+So the inbound path from the network into a tenant number, and the forwarding of that inbound leg to a real phone, were verified live. The two calls cost about 0.13 in all. The caller Sent saw on the inbound leg was the tenant's own US number, not a foreign caller, so this says nothing about Sent's own `allowed_countries` on a foreign inbound caller or about what a turned away caller hears. A call from a separate real handset into the number was not observed.
 
 A lesson from the first run. It used shorter phrases, and line `A`'s phrase mostly played while the call was still ringing. The person heard one voice only. The fake microphone starts when the call is placed, not when the other side answers, so a short phrase can play before anyone has answered. Use phrases that repeat every few seconds for at least the length of the call, as the second run did, or talk into a real microphone.
 
