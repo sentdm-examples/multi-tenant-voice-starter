@@ -124,6 +124,8 @@ export interface MockSent {
   url: string;
   close(): Promise<void>;
   state: { profiles: Map<string, Profile>; agents: Map<string, Agent>; numbers: Map<string, VoiceNumber>; calls: Map<string, Call>; webhooks: Map<string, Webhook> };
+  // How GET /v3/voice/calls behaves, for a test to make it fail or answer late. `requests` counts the reads.
+  callList: { fail: boolean; delayMs: number; requests: number };
 }
 
 const envelope = (data: unknown, extra: Record<string, unknown> = {}) => ({
@@ -361,6 +363,9 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
     if (family === 'voice' && a === 'calls' && method === 'GET' && !b) {
       const profile = profileOf(req);
       if (isReply(profile)) return profile;
+      callList.requests += 1;
+      if (callList.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, callList.delayMs));
+      if (callList.fail) return failure(500, 'INTERNAL_001', 'The mock was told to fail this read.');
       const number = url(req).searchParams.get('number');
       const size = Math.min(100, Number(url(req).searchParams.get('page_size') ?? 20) || 20);
       const list = [...calls.values()].filter((call) => call.profileId === profile?.id && (!number || call.number === number) && !call.unlisted).sort((x, y) => y.startedAt.localeCompare(x.startedAt)).slice(0, size);
@@ -573,6 +578,7 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
     if (duplicate) await send();
   }
 
+  const callList = { fail: false, delayMs: 0, requests: 0 };
   const live = (predicate: (call: Call) => boolean) => [...calls.values()].filter((call) => (call.status === 'INITIATED' || call.status === 'ANSWERED') && predicate(call)).length;
 
   const finish = async (call: Call, status: 'COMPLETED' | 'FAILED', reason: string | null, duplicate: boolean, silent = false) => {
@@ -599,6 +605,9 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
     // stuck: the call is admitted and never answered or ended, as a browser call whose windows were closed. Sent's record stays INITIATED.
     // loseEnd: the call ends at Sent, and its end webhook never arrives. unlisted: GET /v3/voice/calls leaves the call out.
     const stuck = body.stuck === true;
+    // noAnswerSignal: the call connects and is held open, but Sent's record stays INITIATED and no call.answered is sent, which is how a
+    // call between two browser lines of an agent tenant was seen on 2026-12-20 (answered_at null, COMPLETED when it ended).
+    const noAnswerSignal = body.noAnswerSignal === true;
     const loseEnd = body.loseEnd === true;
     const agent = record.agentId ? agents.get(record.agentId) : undefined;
     const call: Call = {
@@ -635,9 +644,11 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
 
     const connect = async () => {
       if (stuck) return;
-      call.status = 'ANSWERED';
-      await deliver('call.answered', call, {}, duplicate);
-      if (agent) await deliver('call.agent_connected', call, {}, duplicate);
+      if (!noAnswerSignal) {
+        call.status = 'ANSWERED';
+        await deliver('call.answered', call, {}, duplicate);
+        if (agent) await deliver('call.agent_connected', call, {}, duplicate);
+      }
       const timer = setTimeout(() => {
         timers.delete(timer);
         void finish(call, 'COMPLETED', null, duplicate, loseEnd);
@@ -734,6 +745,7 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
     port: options.port,
     url: `http://${HOST}:${options.port}`,
     state: { profiles, agents, numbers, calls, webhooks },
+    callList,
     close: () =>
       new Promise((resolve) => {
         for (const timer of timers) clearTimeout(timer);
@@ -769,7 +781,8 @@ Control routes, no key needed:
   POST /__mock/calls     {"number":"+12125550101","peer":"+12125550142","direction":"inbound","durationMs":3000,"duplicate":false}
                          places a simulated call and answers how it was decided. Add "stuck":true for a call that is
                          never answered and never ends, "loseEnd":true for a call whose end webhook is never sent, and
-                         "unlisted":true for a call that GET /v3/voice/calls leaves out
+                         "unlisted":true for a call that GET /v3/voice/calls leaves out, and
+                         "noAnswerSignal":true for a call that is held open with no answered event and an INITIATED record
   POST /__mock/webhook   {"url":"http://127.0.0.1:3000/webhooks/sent","secret":"whsec_..."}
   GET  /__mock/state     what the mock holds`;
 

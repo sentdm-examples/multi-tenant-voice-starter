@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import SentDm from '@sentdm/sentdm';
 import { createApi } from '../src/api';
 import { createCallback } from '../src/callback';
+import { createLiveSync, type LiveSyncOptions } from '../src/live-sync';
 import type { Config } from '../src/config';
 import type { TenantLimits } from '../src/policy';
 import { createSecretBox } from '../src/secrets';
@@ -50,7 +51,6 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     defaultAllowedCountries: ['US'],
     defaultMaxCallSeconds: 3600,
     accountCallCap: 50,
-    callSetupSeconds: 120,
     ...overrides,
   };
 }
@@ -72,6 +72,8 @@ export class FakeSent implements Sent {
   readonly agents = new Map<string, { profileId: string; limits: TenantLimits; spec: VoiceAgentSpec }>();
   readonly numbers = new Map<string, SentVoiceNumber & { profileId: string; secret: string }>();
   readonly calls: SentCallRecord[] = [];
+  // Makes every listCalls answer this many milliseconds late, to try a read that overruns its budget.
+  listDelayMs = 0;
   readonly failures = new Map<string, unknown>();
   readonly idempotent = new Map<string, unknown>();
   private serial = 0;
@@ -196,6 +198,7 @@ export class FakeSent implements Sent {
       },
       listCalls: async (options: { number: string; limit: number }) => {
         rec('listCalls', { ...options });
+        if (this.listDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, this.listDelayMs));
         return this.calls.filter((call) => call.number === options.number).slice(0, options.limit);
       },
       mintVoiceToken: async (input: VoiceTokenInput): Promise<VoiceToken> => {
@@ -221,7 +224,8 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
-export async function createTestApp(overrides: Partial<Config> = {}): Promise<TestApp> {
+// `sync` tunes the read of Sent's calls that the callback makes at the limit. The answer is not reused by default, so a test sees every read.
+export async function createTestApp(overrides: Partial<Config> = {}, sync: LiveSyncOptions = { cacheMs: 0 }): Promise<TestApp> {
   const { store, close } = await openTestStore();
   const config = testConfig(overrides);
   const sent = new FakeSent();
@@ -237,7 +241,7 @@ export async function createTestApp(overrides: Partial<Config> = {}): Promise<Te
     clock,
     tenants,
     api: createApi({ store, sent, tenants, config, now }),
-    callback: createCallback({ store, secretBox, config, now }),
+    callback: createCallback({ store, secretBox, config, now, liveSync: createLiveSync({ store, sent, now }, sync) }),
     webhook: createWebhook({ store, config, now }),
     secretBox,
     close,

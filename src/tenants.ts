@@ -5,6 +5,7 @@ import { limitsOf } from './callback';
 import { callbackUrlFor, type Config, MAX_CALL_SECONDS, MIN_CALL_SECONDS } from './config';
 import { isE164, normalizeCountries } from './countries';
 import { ApiError, errorMessage, explainSentError } from './errors';
+import { LIST_LAG_SECONDS, settleFromSent } from './live-sync';
 import { staleAfterSeconds, type TenantLimits } from './policy';
 import { type SecretBox, secretContext } from './secrets';
 import type { ProfileApi, Sent, VoiceAgentSpec, VoiceToken } from './sent';
@@ -114,7 +115,7 @@ export function createTenants(deps: TenantsDeps) {
     const [calls, usage, live] = await Promise.all([
       store.listCalls(tenant.id, { limit: RECENT_CALLS }),
       store.usage(tenant.id, new Date(now() - 30 * 24 * 60 * 60_000)),
-      store.countLive(tenant.id, date(), staleAfterSeconds(tenant), config.callSetupSeconds),
+      store.countLive(tenant.id, date(), staleAfterSeconds(tenant)),
     ]);
     return buildDetail(tenant, { calls, usage, live, config, now: now() });
   }
@@ -310,9 +311,9 @@ export function createTenants(deps: TenantsDeps) {
     return detail((await store.getTenant(next.id)) ?? next);
   }
 
-  // Calls that never reported their end keep a slot until they stop counting (see countsAsLive). Reading the tenant's calls from Sent settles
-  // the ones Sent reports as ended, and closes the ones it no longer lists. A call Sent still lists as initiated, with no end time, is
-  // live as far as Sent says, so it is left alone here and stops counting when the setup window runs out.
+  // A call counts as live until it has been reported ended or has gone stale. Reading the tenant's calls from Sent settles the ones Sent
+  // reports as ended, and closes the ones a list that reaches back to them no longer holds. A call Sent still lists as live is left
+  // alone, because it may be live. The callback does the same read by itself when a question would reach the limit.
   async function reconcile(tenantId: string): Promise<{ tenant: TenantDetail; updated: number }> {
     const tenant = await require_(tenantId);
     if (!tenant.number) throw new ApiError(409, 'This tenant has no number yet.', { code: 'no_number' });
@@ -322,20 +323,7 @@ export function createTenants(deps: TenantsDeps) {
     } catch (err) {
       throw sentFailure(err);
     }
-    let updated = await store.upsertSentCalls(tenant.id, records, date());
-    // A call the list could not have reached, because the list stops at RECONCILE_CALLS calls, is never judged.
-    const complete = records.length < RECONCILE_CALLS;
-    const oldest = records.reduce<string | null>((first, record) => (first === null || record.startedAt < first ? record.startedAt : first), null);
-    updated += await store.settleUnlisted(
-      tenant.id,
-      {
-        number: tenant.number,
-        listedIds: records.map((record) => record.id),
-        coveredFrom: complete ? null : oldest,
-        olderThan: new Date(now() - config.callSetupSeconds * 1000),
-      },
-      date(),
-    );
+    const updated = await settleFromSent(store, tenant, records, { limit: RECONCILE_CALLS, fetchedAt: date(), now: date(), lagSeconds: LIST_LAG_SECONDS });
     return { tenant: await detail(tenant), updated };
   }
 

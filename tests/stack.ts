@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import SentDm from '@sentdm/sentdm';
 import { createCallback } from '../src/callback';
+import { createLiveSync, type LiveSyncOptions } from '../src/live-sync';
 import { createSecretBox } from '../src/secrets';
 import { createSent } from '../src/sent';
 import { createTenants } from '../src/tenants';
@@ -36,7 +37,8 @@ export interface Stack {
   close(): Promise<void>;
 }
 
-export async function startStack(overrides: Partial<Config> = {}, mockOptions: Partial<MockOptions> = {}): Promise<Stack> {
+// `sync` tunes the read of Sent's calls that the callback makes at the limit. The answer is not reused by default, so a test sees every read.
+export async function startStack(overrides: Partial<Config> = {}, mockOptions: Partial<MockOptions> = {}, sync: LiveSyncOptions = { cacheMs: 0 }): Promise<Stack> {
   const { store, close } = await openTestStore();
   const clock = { skewMs: 0 };
   const now = () => Date.now() + clock.skewMs;
@@ -64,7 +66,7 @@ export async function startStack(overrides: Partial<Config> = {}, mockOptions: P
   const sent = createSent(config, new SentDm({ apiKey: 'mock-key', baseURL: mock.url, maxRetries: 0, timeout: 10_000 }));
   let n = 0;
   const tenants = createTenants({ store, sent, config, secretBox, now, random: () => `stack-tenant-${++n}` });
-  handlers.callback = createCallback({ store, secretBox, config, now });
+  handlers.callback = createCallback({ store, secretBox, config, now, liveSync: createLiveSync({ store, sent, now }, sync) });
   handlers.webhook = createWebhook({ store, config, now });
 
   return {

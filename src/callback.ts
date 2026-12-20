@@ -1,10 +1,11 @@
 import type { Config } from './config';
 import { countryOf, maskNumber } from './countries';
 import { HttpError, json, readBytes } from './http';
+import type { LiveSync } from './live-sync';
 import { type Address, decide, peerOf, type RejectReason, staleAfterSeconds, type TenantLimits } from './policy';
 import { type SecretBox, secretContext } from './secrets';
 import { callbackHeaders, verifySignature } from './signature';
-import { DuplicateError, type Store, type TenantRow } from './store';
+import { type Admission, DuplicateError, type Store, type TenantRow } from './store';
 
 // The voice callback. Sent POSTs a signed question here when a call arrives on a tenant's number or a user of the tenant's app
 // places a call, and follows the answer. The questions and answers use camelCase. Sent waits 2.5 seconds per attempt, so
@@ -71,12 +72,17 @@ export function routeAnswer(tenant: Pick<TenantRow, 'forwardNumber'>, question: 
 export interface CallbackDeps {
   store: Store;
   secretBox: SecretBox;
-  config: Pick<Config, 'sandbox' | 'callSetupSeconds'>;
+  config: Pick<Config, 'sandbox'>;
+  // Reads Sent's calls when a question would reach the tenant's limit. Left out, the local count stands alone.
+  liveSync?: LiveSync;
   now: () => number;
 }
 
+// Thrown from the decision when a call would be turned away at the limit, to leave the transaction before it writes anything.
+class AtTheLimit extends Error {}
+
 export function createCallback(deps: CallbackDeps): (req: Request) => Promise<Response> {
-  const { store, secretBox, config, now } = deps;
+  const { store, secretBox, liveSync, now } = deps;
 
   return async (req) => {
     let raw: Buffer;
@@ -112,26 +118,41 @@ export function createCallback(deps: CallbackDeps): (req: Request) => Promise<Re
 
     // The test question from POST /v3/channels/voice/{number}/test is decided the same way and recorded nowhere.
     if (question.test) {
-      const decision = verdict(await store.countLive(tenant.id, new Date(now()), staleAfterSeconds(limits), config.callSetupSeconds));
+      const decision = verdict(await store.countLive(tenant.id, new Date(now()), staleAfterSeconds(limits)));
       return json(decision.admit && route ? route : rejectAnswer(decision.admit ? 'unsupported' : decision.reason));
     }
 
     const peerNumber = peer.kind === 'number' ? peer.number : null;
-    try {
-      const admission = await store.admitCall(
+    const direction = question.direction;
+    const admit = (canRead: boolean) =>
+      store.admitCall(
         {
           tenantId: tenant.id,
           callId: question.callId,
           number: tenant.number ?? question.number,
-          direction: question.direction,
+          direction,
           peerCountry: peerNumber ? countryOf(peerNumber) : null,
           peerMasked: peerNumber ? maskNumber(peerNumber) || null : null,
           now: new Date(now()),
           staleAfterSeconds: staleAfterSeconds(limits),
-          setupSeconds: config.callSetupSeconds,
         },
-        verdict,
+        // At the limit, and only then, stop before anything is written, ask Sent which of the live calls have ended, and decide again.
+        // The decision is still made under the tenant's lock, so two questions at the limit never both get the last slot.
+        (live) => {
+          const result = verdict(live);
+          if (canRead && !result.admit && result.reason === 'concurrent_limit') throw new AtTheLimit();
+          return result;
+        },
       );
+    try {
+      let admission: Admission;
+      try {
+        admission = await admit(liveSync !== undefined);
+      } catch (err) {
+        if (!(err instanceof AtTheLimit) || !liveSync) throw err;
+        await liveSync.refresh(tenant);
+        admission = await admit(false);
+      }
       if (admission.call.decision === 'admitted' && route) return json(route);
       return json(rejectAnswer(admission.call.decisionReason ?? 'unsupported'));
     } catch (err) {

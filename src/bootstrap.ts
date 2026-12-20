@@ -1,6 +1,7 @@
 import SentDm from '@sentdm/sentdm';
 import { type Api, createApi } from './api';
 import { createCallback } from './callback';
+import { createLiveSync } from './live-sync';
 import { type Config, ConfigError, configWarnings, loadConfig, VERCEL_DATABASE_MESSAGE } from './config';
 import { errorMessage } from './errors';
 import { createSecretBox } from './secrets';
@@ -64,7 +65,8 @@ export async function createRuntime(env: NodeJS.ProcessEnv = process.env): Promi
     sent,
     sessions: createSessionCodec(config.sessionSecret, config.operatorPassword),
     api: createApi({ store, sent, tenants, config, now }),
-    callback: createCallback({ store, secretBox, config, now }),
+    // Sandbox mode has no real calls to read back from Sent.
+    callback: createCallback({ store, secretBox, config, now, liveSync: config.sandbox ? undefined : createLiveSync({ store, sent, now }) }),
     webhook: createWebhook({ store, config, now }),
   };
 }

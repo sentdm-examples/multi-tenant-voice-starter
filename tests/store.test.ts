@@ -320,34 +320,14 @@ describe('reading calls', () => {
     assert.equal((await store.usage('t1', at(1000))).calls, 0);
   });
 
-  test('a call still initiated after the setup window with no activity stops counting, an answered one keeps counting', async () => {
+  test('a call that has not ended counts until the stale limit, whether Sent told us it was answered or not', async () => {
     await seed(1);
-    await admit('t1', 'stuck', T0, 5);
+    await admit('t1', 'quiet', T0, 5);
     await admit('t1', 'talking', T0, 5);
     await store.applyCallEvent('e-answered', 't1', event('talking', 'call.answered', { occurredAt: at(5).toISOString() }), at(5));
-    assert.equal(await store.countLive('t1', at(119), 3900, 120), 2);
-    assert.equal(await store.countLive('t1', at(121), 3900, 120), 1);
-    assert.equal(await store.countLive('t1', at(121), 3900), 2, 'without a setup window the old rule applies');
-    assert.equal((await store.liveByTenant(at(121), 120)).get('t1'), 1);
-  });
-
-  test('a stuck initiated call does not hold the slot of a new call once the setup window has passed', async () => {
-    await seed(1);
-    await admit('t1', 'stuck', T0, 1);
-    const withWindow = (callId: string, now: Date) =>
-      store.admitCall(
-        { tenantId: 't1', callId, number: '+12125550101', direction: 'inbound', peerCountry: 'US', peerMasked: '+1212***0142', now, staleAfterSeconds: 3900, setupSeconds: 120 },
-        (live) => (live >= 1 ? { admit: false, reason: 'concurrent_limit' } : { admit: true }),
-      );
-    assert.equal((await withWindow('early', at(60))).call.decision, 'rejected');
-    assert.equal((await withWindow('late', at(130))).call.decision, 'admitted');
-  });
-
-  test('a call that is really connected is never dropped from the count by the setup window', async () => {
-    await seed(1);
-    await admit('t1', 'live', T0, 1);
-    await store.applyCallEvent('e1', 't1', event('live', 'call.answered', { occurredAt: at(10).toISOString() }), at(10));
-    assert.equal(await store.countLive('t1', at(1800), 3900, 120), 1);
+    assert.equal(await store.countLive('t1', at(164), 3900), 2, 'a call with no answered signal is still live after 164 s');
+    assert.equal(await store.countLive('t1', at(3899), 3900), 2);
+    assert.equal(await store.countLive('t1', at(3906), 3900), 0);
   });
 
   test('liveByTenant counts each tenant on its own', async () => {

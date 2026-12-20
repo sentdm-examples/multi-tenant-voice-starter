@@ -3,6 +3,12 @@ import { afterEach, beforeEach, describe, test } from 'node:test';
 import { callbackRequest, callEvent, createTestApp, deliver, fakeSecret, makeTenant, newCallId, question, secretOf, ask, type TestApp } from './helpers';
 
 let app: TestApp;
+const actionOf = (answer: { body: Record<string, unknown> }) => (answer.body.action as { action: string }).action;
+const T0 = '2026-12-15T12:00:00Z';
+const sentRecord = (number: string, id: string, status: 'initiated' | 'answered' | 'completed' | 'failed', endedAt: string | null, startedAt: string = T0) => ({
+  id, number, direction: 'inbound' as const, mode: 'inapp', agentId: null, status, peerMasked: '+1212***0142', peerCountry: 'US',
+  failureReason: null, durationSeconds: endedAt ? 30 : null, price: endedAt ? 0.02 : null, startedAt, endedAt,
+});
 beforeEach(async () => {
   app = await createTestApp();
 });
@@ -209,33 +215,25 @@ describe('max concurrent calls', () => {
     const first = question({ number });
     await ask(app, first, secret);
     await deliver(app, callEvent({ event: 'call.answered', accountId: profileId, callId: first.callId, number }));
+    app.sent.calls.push(sentRecord(number, first.callId, 'answered', null));
     app.clock.now += 899_000;
     assert.equal(((await ask(app, question({ number }), secret)).body.action as { action: string }).action, 'reject');
     app.clock.now += 2_000;
     assert.equal(((await ask(app, question({ number }), secret)).body.action as { action: string }).action, 'connectToNumber');
   });
 
-  test('a call that stays initiated with no event stops holding a slot after the setup window, not after the longest call', async () => {
-    const { number, secret } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1, maxCallSeconds: 3600 });
-    await ask(app, question({ number }), secret);
-    app.clock.now += 119_000;
-    assert.equal(((await ask(app, question({ number }), secret)).body.action as { action: string }).action, 'reject');
-    app.clock.now += 2_000;
-    assert.equal(((await ask(app, question({ number }), secret)).body.action as { action: string }).action, 'connectToNumber');
-  });
-
-  test('the setup window is a setting', async () => {
-    const wide = await createTestApp({ callSetupSeconds: 600 });
-    try {
-      const { number, secret } = await makeTenant(wide, { routing: 'callback', maxConcurrentCalls: 1 });
-      await ask(wide, question({ number }), secret);
-      wide.clock.now += 300_000;
-      assert.equal(((await ask(wide, question({ number }), secret)).body.action as { action: string }).action, 'reject');
-      wide.clock.now += 301_000;
-      assert.equal(((await ask(wide, question({ number }), secret)).body.action as { action: string }).action, 'connectToNumber');
-    } finally {
-      await wide.close();
+  test('a call that stays initiated, and that Sent still lists as live, keeps its slot until the stale limit', async () => {
+    const { number, secret, tenant } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1, maxCallSeconds: 3600 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    app.sent.calls.push(sentRecord(number, first.callId, 'initiated', null, '2026-12-15T12:00:00Z'));
+    for (const seconds of [121, 164, 1000, 3800]) {
+      app.clock.now = Date.parse('2026-12-15T12:00:00Z') + seconds * 1000;
+      assert.equal(actionOf(await ask(app, question({ number }), secret)), 'reject', `at ${seconds} s`);
     }
+    app.clock.now = Date.parse('2026-12-15T12:00:00Z') + 3901 * 1000;
+    assert.equal(actionOf(await ask(app, question({ number }), secret)), 'connectToNumber');
+    assert.equal((await app.store.getCall(tenant.id, first.callId))?.status, 'initiated');
   });
 
   test('calls over the limit are counted as limit hits in usage', async () => {
@@ -284,4 +282,133 @@ test('a call id that belongs to another tenant answers 409', async () => {
   assert.equal(status, 409);
   assert.notEqual(a.secret, b.secret);
   assert.equal(secretOf(app, a.number), a.secret);
+});
+
+describe('at the limit, Sent says which calls are still live', () => {
+  const at = (seconds: number) => Date.parse(T0) + seconds * 1000;
+  const iso = (seconds: number) => new Date(at(seconds)).toISOString();
+
+  test('below the limit Sent is never asked', async () => {
+    const { number, secret } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 3 });
+    await ask(app, question({ number }), secret);
+    await ask(app, question({ number }), secret);
+    assert.equal(app.sent.ofOp('listCalls').length, 0);
+  });
+
+  test('a call Sent lists as ended is settled, and the next call is admitted instead of turned away as busy', async () => {
+    const { number, secret, tenant } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    app.sent.calls.push(sentRecord(number, first.callId, 'completed', iso(164)));
+    app.clock.now = at(170);
+    assert.equal(actionOf(await ask(app, question({ number }), secret)), 'connectToNumber');
+    assert.equal((await app.store.getCall(tenant.id, first.callId))?.status, 'completed');
+    assert.equal(app.sent.ofOp('listCalls').length, 1);
+  });
+
+  test('a call whose record has an end time is ended even when its status still reads initiated', async () => {
+    const { number, secret } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    app.sent.calls.push(sentRecord(number, first.callId, 'initiated', iso(20)));
+    app.clock.now = at(30);
+    assert.equal(actionOf(await ask(app, question({ number }), secret)), 'connectToNumber');
+  });
+
+  test('a call Sent still lists as live keeps its slot', async () => {
+    const { number, secret } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    app.sent.calls.push(sentRecord(number, first.callId, 'answered', null));
+    app.clock.now = at(300);
+    assert.equal(actionOf(await ask(app, question({ number }), secret)), 'reject');
+    assert.equal(app.sent.ofOp('listCalls').length, 1);
+  });
+
+  test('a read that fails keeps the call counted, so the new call is turned away', async () => {
+    const { number, secret } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    app.sent.calls.push(sentRecord(number, first.callId, 'completed', iso(10)));
+    app.sent.failNext('listCalls');
+    assert.equal(actionOf(await ask(app, question({ number }), secret)), 'reject');
+  });
+
+  test('a read that overruns its budget is given up on, inside the time Sent waits for the answer', async () => {
+    const { number, secret } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    app.sent.calls.push(sentRecord(number, first.callId, 'completed', iso(10)));
+    app.sent.listDelayMs = 2500;
+    const started = Date.now();
+    assert.equal(actionOf(await ask(app, question({ number }), secret)), 'reject');
+    assert.ok(Date.now() - started < 1500, `answered after ${Date.now() - started} ms`);
+  });
+
+  test('a call that is not in a list that reaches back to it is closed, but only once it is older than the lag', async () => {
+    const { number, secret, tenant } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    app.clock.now = at(30);
+    assert.equal(actionOf(await ask(app, question({ number }), secret)), 'reject', 'too young: Sent may not list it yet');
+    app.clock.now = at(600);
+    assert.equal(actionOf(await ask(app, question({ number }), secret)), 'connectToNumber');
+    const closed = (await app.store.getCall(tenant.id, first.callId))!;
+    assert.equal(closed.status, 'failed');
+    assert.equal(closed.failureReason, 'lost_track');
+  });
+
+  test('a list that stops before the call is not evidence that the call is gone', async () => {
+    const { number, secret } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    for (let i = 0; i < 50; i++) app.sent.calls.push(sentRecord(number, `call_newer_${i}`, 'completed', iso(500 + i), iso(400 + i)));
+    app.clock.now = at(600);
+    assert.equal(actionOf(await ask(app, question({ number }), secret)), 'reject');
+  });
+
+  test('a read made inside a question writes only the calls this app holds as live, not the history Sent lists', async () => {
+    const { number, secret, tenant } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    for (let i = 0; i < 10; i++) app.sent.calls.push(sentRecord(number, `call_history_${i}`, 'completed', iso(50 + i), iso(40 + i)));
+    app.sent.calls.push(sentRecord(number, first.callId, 'completed', iso(100)));
+    app.clock.now = at(120);
+    assert.equal(actionOf(await ask(app, question({ number }), secret)), 'connectToNumber');
+    assert.equal(await app.store.getCall(tenant.id, 'call_history_0'), undefined);
+    assert.equal((await app.store.getCall(tenant.id, first.callId))?.status, 'completed');
+  });
+
+  test('the answer of one read is used for a few seconds, then Sent is asked again', async () => {
+    const cached = await createTestApp({}, { cacheMs: 3000 });
+    try {
+      const { number, secret } = await makeTenant(cached, { routing: 'callback', maxConcurrentCalls: 1 });
+      const first = question({ number });
+      await ask(cached, first, secret);
+      cached.sent.calls.push(sentRecord(number, first.callId, 'answered', null));
+      cached.clock.now = at(300);
+      await ask(cached, question({ number }), secret);
+      cached.clock.now = at(302);
+      await ask(cached, question({ number }), secret);
+      assert.equal(cached.sent.ofOp('listCalls').length, 1);
+      cached.clock.now = at(305);
+      await ask(cached, question({ number }), secret);
+      assert.equal(cached.sent.ofOp('listCalls').length, 2);
+    } finally {
+      await cached.close();
+    }
+  });
+
+  test('two questions at the same moment at a limit of one still admit exactly one, with the read in between', async () => {
+    const { number, secret } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    app.sent.calls.push(sentRecord(number, first.callId, 'completed', iso(100)));
+    app.sent.listDelayMs = 50;
+    app.clock.now = at(120);
+    const answers = await Promise.all(Array.from({ length: 6 }, () => ask(app, question({ number }), secret)));
+    const admitted = answers.filter((answer) => actionOf(answer) === 'connectToNumber');
+    assert.equal(admitted.length, 1);
+    assert.equal(answers.length - admitted.length, 5);
+  });
 });

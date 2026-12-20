@@ -297,17 +297,6 @@ const duplicateField = (err: unknown): DuplicateError['field'] | undefined => {
 const lockKey = (tenantId: string) => `tenant:${tenantId}`;
 const cutoff = (now: Date, seconds: number) => new Date(now.getTime() - seconds * 1000).toISOString();
 
-// The SQL form of countsAsLive in policy.ts: initiated or answered, heard from within the stale limit, and for an initiated call within
-// the setup window too. `params` are the cutoffs, in the order the placeholders appear.
-function liveWhere(now: Date, staleAfterSeconds: number, setupSeconds: number | undefined): { sql: string; params: string[] } {
-  const stale = cutoff(now, staleAfterSeconds);
-  if (setupSeconds === undefined) return { sql: `status IN ('initiated', 'answered') AND updated_at >= ?`, params: [stale] };
-  return {
-    sql: `status IN ('initiated', 'answered') AND updated_at >= ? AND (status = 'answered' OR updated_at >= ?)`,
-    params: [stale, cutoff(now, Math.min(setupSeconds, staleAfterSeconds))],
-  };
-}
-
 export class SqlStore implements Store {
   constructor(readonly backend: Backend) {}
 
@@ -396,10 +385,9 @@ export class SqlStore implements Store {
       if (existing && existing.tenant_id !== input.tenantId) throw new DuplicateError('call');
       if (existing?.decision) return { call: toCall(existing), replay: true };
 
-      const window = liveWhere(input.now, input.staleAfterSeconds, input.setupSeconds);
       const [{ live } = { live: 0 }] = await tx.query<{ live: number | string }>(
-        `SELECT COUNT(*) AS live FROM calls WHERE tenant_id = ? AND ${window.sql} AND id <> ?`,
-        [input.tenantId, ...window.params, input.callId],
+        `SELECT COUNT(*) AS live FROM calls WHERE tenant_id = ? AND status IN ('initiated', 'answered') AND updated_at >= ? AND id <> ?`,
+        [input.tenantId, cutoff(input.now, input.staleAfterSeconds), input.callId],
       );
       const verdict = decide(Number(live));
       const decision = verdict.admit ? 'admitted' : 'rejected';
@@ -502,9 +490,11 @@ export class SqlStore implements Store {
     });
   }
 
-  async countLive(tenantId: string, now: Date, staleAfterSeconds: number, setupSeconds?: number) {
-    const window = liveWhere(now, staleAfterSeconds, setupSeconds);
-    const [row] = await this.backend.query<{ live: number | string }>(`SELECT COUNT(*) AS live FROM calls WHERE tenant_id = ? AND ${window.sql}`, [tenantId, ...window.params]);
+  async countLive(tenantId: string, now: Date, staleAfterSeconds: number) {
+    const [row] = await this.backend.query<{ live: number | string }>(
+      `SELECT COUNT(*) AS live FROM calls WHERE tenant_id = ? AND status IN ('initiated', 'answered') AND updated_at >= ?`,
+      [tenantId, cutoff(now, staleAfterSeconds)],
+    );
     return Number(row?.live ?? 0);
   }
 
@@ -531,10 +521,10 @@ export class SqlStore implements Store {
     });
   }
 
-  async liveByTenant(now: Date, setupSeconds?: number) {
+  async liveByTenant(now: Date) {
     const tenants = await this.backend.query<{ id: string; max_call_seconds: number | string }>('SELECT id, max_call_seconds FROM tenants');
     const live = new Map<string, number>();
-    for (const tenant of tenants) live.set(tenant.id, await this.countLive(tenant.id, now, Number(tenant.max_call_seconds) + 300, setupSeconds));
+    for (const tenant of tenants) live.set(tenant.id, await this.countLive(tenant.id, now, Number(tenant.max_call_seconds) + 300));
     return live;
   }
 

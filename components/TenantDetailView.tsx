@@ -145,7 +145,7 @@ export function TenantDetailView({ id }: { id: string }) {
 
       <BrowserCallPanel tenant={data} />
 
-      <Section id="limits" title="Limits" hint={`${data.enforcedBy === 'sent_and_app' ? 'Written to the tenant\u2019s agent at Sent, which turns a call over the limit away. This app also applies them to every call question it is asked.' : 'This app applies them to every call question. This tenant has no agent, so Sent holds no limits for it.'} A call counts as live until its end event. An unanswered call stops counting after the setup window, and an answered one after its longest length plus five minutes. Recent calls below say which calls count.`}>
+      <Section id="limits" title="Limits" hint={`${data.enforcedBy === 'sent_and_app' ? 'Written to the tenant\u2019s agent at Sent, which turns a call over the limit away. This app also applies them to every call question it is asked.' : 'This app applies them to every call question. This tenant has no agent, so Sent holds no limits for it.'} A call counts as live until it has ended or gone stale, which is its longest length plus five minutes after it was last heard from. At the limit, Sent is asked which calls have ended. Recent calls below say which calls count.`}>
         <div className="stack">
           <Tiles
             items={[

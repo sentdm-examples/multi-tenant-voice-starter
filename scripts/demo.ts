@@ -128,7 +128,6 @@ export function buildAppEnv(input: DemoEnvInput): Record<string, string> {
     DEFAULT_ALLOWED_COUNTRIES: 'US',
     DEFAULT_MAX_CALL_SECONDS: '3600',
     ACCOUNT_CALL_CAP: '50',
-    CALL_SETUP_SECONDS: '120',
     PORT: String(input.appPort),
     TRUST_PROXY: '',
     DATABASE_PATH: input.databasePath,

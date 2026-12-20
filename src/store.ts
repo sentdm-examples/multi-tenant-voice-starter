@@ -132,8 +132,6 @@ export interface AdmitInput {
   now: Date;
   // Seconds after which a live call that never ended stops counting.
   staleAfterSeconds: number;
-  // Seconds after which a call that is still initiated, with no event, stops counting. Left out, an initiated call counts like an answered one.
-  setupSeconds?: number;
 }
 
 export interface Admission {
@@ -204,8 +202,8 @@ export interface Store {
   // Records the event id and applies the event in one transaction. A second delivery of the same event id changes nothing.
   applyCallEvent(eventId: string, tenantId: string, event: CallEvent, now: Date): Promise<EventOutcome>;
   // Calls that count against the limit now.
-  countLive(tenantId: string, now: Date, staleAfterSeconds: number, setupSeconds?: number): Promise<number>;
-  liveByTenant(now: Date, setupSeconds?: number): Promise<Map<string, number>>;
+  countLive(tenantId: string, now: Date, staleAfterSeconds: number): Promise<number>;
+  liveByTenant(now: Date): Promise<Map<string, number>>;
   // Closes the live calls of a tenant that Sent's list of the number's calls no longer holds. `listedIds` are the calls the list held,
   // `coveredFrom` is the start time of the oldest call in the list (null when the list was complete), and only a call that started
   // at or after `coveredFrom` and before `olderThan` is closed, so a call the list could not have reached is never judged.

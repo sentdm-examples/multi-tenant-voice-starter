@@ -59,7 +59,7 @@ Delete turns the number off, unbinds the agent, deletes it, deletes the sender p
 
 `Refresh from Sent` reads the number and the agent again. It updates where calls are routed, which settles a number that was `agent_pending`, and it notices when Sent holds other limits than the console, for example after someone edited the agent in the Sent dashboard. The tenant then shows `Needs attention`, and saving the limits again fixes it.
 
-`Reconcile calls` reads the tenant's recent calls from `GET /v3/voice/calls`, filtered by its number and scoped by `x-profile-id`. It fills in the caller's country for agent calls, which the webhooks do not carry, settles calls Sent reports as ended (an `ended_at`, or a final status), and closes a live call that Sent's list no longer holds, as `failed` with the reason `lost_track`, once the list reaches back to the call and the call is older than the setup window. A call Sent still lists as `INITIATED` with no end time is live as far as Sent says, so Reconcile leaves it alone and the setup window ends its count.
+`Reconcile calls` reads the tenant's recent calls from `GET /v3/voice/calls`, filtered by its number and scoped by `x-profile-id`. It fills in the caller's country for agent calls, which the webhooks do not carry, settles calls Sent reports as ended (an `ended_at`, or a final status), and closes a live call that a list reaching back to it no longer holds, as `failed` with the reason `lost_track`. A call Sent still lists as live is left alone, because it may be live.
 
 `Test the callback` calls `POST /v3/channels/voice/{number}/test`. Sent posts a signed test question to this app and reports whether the answer was valid. The question is flagged `test: true`. The app decides it like a live call and stores nothing. Rotating the callback secret calls `POST /v3/channels/voice/{number}/rotate-secret`. Sent stops signing with the old secret at once, so rotate at a quiet moment.
 
@@ -67,12 +67,16 @@ Delete turns the number off, unbinds the agent, deletes it, deletes the sender p
 
 A call uses one of the tenant's concurrent call slots from the moment the callback admits it. It stops using it when one of these happens:
 
-1. Its `call.completed` or `call.failed` event arrives, or `Reconcile calls` reads it from Sent as ended.
-2. It is still `initiated` and nothing has been heard from it for `CALL_SETUP_SECONDS`, 120 seconds by default (30 to 3600). Any event for the call, or a read from Sent that moves its status, counts as hearing from it. On 2026-12-19 and 2026-12-20 Sent's own record of a stuck call still read `INITIATED` when `Reconcile calls` read it, so Sent cannot be relied on to end such a call.
-3. It was answered and nothing has been heard from it for `max_call_seconds` plus five minutes.
-4. `Reconcile calls` finds that Sent's list no longer holds it (see above).
+1. Its `call.completed` or `call.failed` event arrives.
+2. Sent's record of it shows it ended: a final status or an `ended_at`. The app reads Sent's record in two places, described below.
+3. Nothing has been heard from it for `max_call_seconds` plus five minutes (the stale limit).
+4. A list of the tenant's recent calls that reaches back to the call does not hold it, and the call started more than 60 seconds before the read. The call is closed as `failed` with the reason `lost_track`.
 
-An answered call is never dropped by rule 2, so a connected call is not over-admitted. The rule depends on `call.answered` arriving for a connected call. For a call between two app users Sent documents `answered_at` as always null, and whether `call.answered` is sent for such a call was not observed. If your calls between app users stay `initiated` while they are connected, raise `CALL_SETUP_SECONDS`, up to 3600. The tenant page marks each recent call that counts, says why a call that does not count stopped, and gives the reason for each call that was turned away as busy.
+Nothing else ends a call's count. In particular a call does not stop counting because it has been quiet or has no `call.answered`: on 2026-12-20 Sent's record of a call between two browser lines on an agent tenant had `answered_at` null and read `INITIATED` while the call was connected, and a first version of this rule that dropped a call after 120 quiet seconds let a second call in beside a connected one (see [limitations](limitations.md#what-was-checked-against-real-sent)).
+
+**The read at the limit.** When a question would be turned away because the tenant is at its limit, and only then, the callback reads Sent's recent calls for the tenant once (`GET /v3/voice/calls` with the tenant's `x-profile-id`, one page of 50 calls, 800 milliseconds at most, the answer reused for 3 seconds), settles every live call that the list shows as ended, or that a list reaching back to it does not hold, and decides again. It writes only the calls this app already holds as live, and waits 1.5 seconds in all at most, which leaves the rest of the callback's 2.5 second budget for the decision. The 2.5 second total was not timed against real Sent. Questions below the limit never wait for Sent. The decision is made under the tenant's lock in both rounds, so two questions at the same moment at a limit of one still admit exactly one. If the read fails or takes too long, nothing is settled, the local count stands, and the call is turned away. Uncertainty never admits a call.
+
+A list that came back full (50 calls) may have stopped before the older calls, so it says nothing about a call older than its oldest entry, and such a call keeps counting until it ends or goes stale. The tenant page marks each recent call that counts and says why a call that does not count stopped. A call turned away as busy points at those marks.
 
 ## Call from the browser
 

@@ -97,7 +97,8 @@ export interface ProfileApi {
   rotateCallbackSecret(number: string): Promise<string>;
   testCallback(number: string): Promise<CallbackTestResult>;
   // Recent calls of this tenant, newest first, at most `limit`.
-  listCalls(options: { number: string; limit: number }): Promise<SentCallRecord[]>;
+  // `timeoutMs`, when given, bounds the request and turns retries off, for a caller that has little time.
+  listCalls(options: { number: string; limit: number; timeoutMs?: number }): Promise<SentCallRecord[]>;
   // A short lived token for one app user, bound to one of the tenant's numbers. Sent binds the identity to the number given here,
   // and calls the identity places go out from it and are asked about on its callback. Never sent to a browser together with the key.
   mintVoiceToken(input: VoiceTokenInput): Promise<VoiceToken>;
@@ -440,9 +441,10 @@ export function createSent(config: { sandbox: boolean }, client: SentDm = new Se
           return { token: minted.token, identity: minted.identity ?? input.identity, number: minted.number ?? input.number, expiresAt: minted.expires_at ?? '' };
         },
 
-        async listCalls({ number, limit }) {
+        async listCalls({ number, limit, timeoutMs }) {
           const found: SentCallRecord[] = [];
-          for await (const call of client.voice.calls.list({ number, page_size: Math.min(PAGE_SIZE, limit), ...scope })) {
+          const request = timeoutMs === undefined ? undefined : { timeout: timeoutMs, maxRetries: 0 };
+          for await (const call of client.voice.calls.list({ number, page_size: Math.min(PAGE_SIZE, limit), ...scope }, request)) {
             const record = toCallRecord(call);
             if (record) found.push(record);
             if (found.length >= Math.min(limit, MAX_LISTED_CALLS)) break;

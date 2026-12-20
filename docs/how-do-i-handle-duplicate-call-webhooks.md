@@ -9,6 +9,6 @@ Deduplicate on the webhook id header, which is the same on every attempt at an e
 3. Apply the event. A call never moves backwards, so a `call.completed` that arrives before `call.answered` still ends as completed.
 4. Answer `200` for any signed event you can read or do not need, including one that belongs to no tenant, which is recorded and not applied. An error status makes Sent retry and, when deliveries keep failing, can turn the webhook off ([FAQ](faq.md)). Answer `500` only when you could not store the event, so that Sent sends it again.
 
-A test delivers the same event three times and checks that the call and its price are counted once. A call whose end event never arrives stops counting after `CALL_SETUP_SECONDS` (120 by default) while it is still `initiated`, or after `max_call_seconds` plus five minutes once it was answered, and `Reconcile calls` settles it from `GET /v3/voice/calls` when Sent reports it as ended.
+A test delivers the same event three times and checks that the call and its price are counted once. A call whose end event never arrives keeps counting until Sent's record shows it ended, which the app reads when a question would be turned away at the limit, or until it has gone stale after `max_call_seconds` plus five minutes. `Reconcile calls` reads `GET /v3/voice/calls` on demand.
 
 See [`src/webhook.ts`](../src/webhook.ts) and [`src/sql-store.ts`](../src/sql-store.ts).

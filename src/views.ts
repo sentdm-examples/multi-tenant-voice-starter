@@ -1,6 +1,6 @@
 import type { CallView, Check, TenantDetail, TenantStatus, TenantSummary, UsageView } from '../lib/client/types';
 import { limitsOf } from './callback';
-import { countsAsLive, type LiveRule, staleAfterSeconds } from './policy';
+import { countsAsLive, staleAfterSeconds } from './policy';
 import { callbackUrlFor, type Config } from './config';
 import { explainCallFailure } from './errors';
 import type { CallRow, TenantRow, TenantUsage } from './store';
@@ -103,22 +103,16 @@ export function buildSummary(tenant: TenantRow, extra: { usage: TenantUsage; liv
   };
 }
 
-export const liveRuleOf = (tenant: Pick<TenantRow, 'maxCallSeconds'>, config: Pick<Config, 'callSetupSeconds'>): LiveRule => ({
-  staleAfterSeconds: staleAfterSeconds(tenant),
-  setupSeconds: config.callSetupSeconds,
-});
-
 // Why a call that has not ended does or does not use a slot, in the words of the console.
-function liveNote(call: CallRow, counts: boolean, rule: LiveRule): string | null {
+function liveNote(call: CallRow, counts: boolean): string | null {
   if (call.status !== 'initiated' && call.status !== 'answered') return null;
-  if (counts) return call.status === 'initiated' ? `Counts against the limit. It stops counting if nothing is heard from it within ${rule.setupSeconds} seconds.` : 'Counts against the limit until it ends.';
-  return call.status === 'initiated'
-    ? `No longer counts against the limit: still initiated, with nothing heard from it for more than ${rule.setupSeconds} seconds. Reconcile calls reads it from Sent.`
+  return counts
+    ? 'Counts against the limit because Sent has not reported it ended. A question at the limit asks Sent, and Reconcile calls does too.'
     : 'No longer counts against the limit: nothing was heard from it for longer than the longest call plus five minutes.';
 }
 
-export function callView(call: CallRow, now: number, rule: LiveRule): CallView {
-  const counts = countsAsLive(call, now, rule);
+export function callView(call: CallRow, now: number, staleAfter: number): CallView {
+  const counts = countsAsLive(call, now, staleAfter);
   return {
     id: call.id,
     direction: call.direction,
@@ -136,11 +130,11 @@ export function callView(call: CallRow, now: number, rule: LiveRule): CallView {
     startedAt: call.startedAt,
     endedAt: call.endedAt,
     countsAsLive: counts,
-    liveNote: liveNote(call, counts, rule),
+    liveNote: liveNote(call, counts),
   };
 }
 
-export function buildDetail(tenant: TenantRow, extra: { calls: CallRow[]; usage: TenantUsage; live: number; config: Pick<Config, 'publicBaseUrl' | 'callSetupSeconds'>; now: number }): TenantDetail {
+export function buildDetail(tenant: TenantRow, extra: { calls: CallRow[]; usage: TenantUsage; live: number; config: Pick<Config, 'publicBaseUrl'>; now: number }): TenantDetail {
   return {
     ...buildSummary(tenant, extra),
     greeting: tenant.greeting,
@@ -149,7 +143,7 @@ export function buildDetail(tenant: TenantRow, extra: { calls: CallRow[]; usage:
     callbackUrl: extra.config.publicBaseUrl ? callbackUrlFor(extra.config.publicBaseUrl) : null,
     failureReason: tenant.failureReason,
     checks: buildChecks(tenant),
-    calls: extra.calls.map((call) => callView(call, extra.now, liveRuleOf(tenant, extra.config))),
+    calls: extra.calls.map((call) => callView(call, extra.now, staleAfterSeconds(tenant))),
     updatedAt: tenant.updatedAt,
   };
 }

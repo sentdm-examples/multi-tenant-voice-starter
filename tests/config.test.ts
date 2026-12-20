@@ -66,12 +66,6 @@ describe('call limits', () => {
     assert.equal(config.accountCallCap, 200);
   });
 
-  test('the setup window for a call that has not been answered defaults to 120 seconds and can be changed', () => {
-    assert.equal(load({}).callSetupSeconds, 120);
-    assert.equal(load({ CALL_SETUP_SECONDS: '300' }).callSetupSeconds, 300);
-    for (const value of ['29', '3601', 'soon', '60.5']) assert.ok(problems({ CALL_SETUP_SECONDS: value }).some((p) => p.startsWith('CALL_SETUP_SECONDS')), value);
-  });
-
   test('values outside the ranges or that are not whole numbers are refused', () => {
     for (const [name, value] of [['DEFAULT_MAX_CONCURRENT_CALLS', '0'], ['DEFAULT_MAX_CONCURRENT_CALLS', '2.5'], ['DEFAULT_MAX_CALL_SECONDS', '59'], ['DEFAULT_MAX_CALL_SECONDS', '14401'], ['ACCOUNT_CALL_CAP', '0'], ['ACCOUNT_CALL_CAP', 'many'], ['PORT', '70000']] as const) {
       assert.ok(problems({ [name]: value }).some((p) => p.startsWith(name)), `${name}=${value}`);

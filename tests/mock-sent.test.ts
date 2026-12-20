@@ -294,78 +294,131 @@ describe('reconcile', () => {
   });
 });
 
-describe('a call that never reports its end', () => {
-  const callersInWindow = async (tenantId: string) => (await stack.tenants.detail((await stack.store.getTenant(tenantId))!)).calls;
+describe('a call whose end this app may not hear of', () => {
+  const callsOf = async (tenantId: string) => (await stack.tenants.detail((await stack.store.getTenant(tenantId))!)).calls;
+  const busy = async (number: string, peer = '+12125550143') => (await stack.place({ number, peer, durationMs: 100 })).reason === 'busy';
+  const endAtSent = (callId: string) => {
+    const call = stack.mock.state.calls.get(callId)!;
+    call.status = 'COMPLETED';
+    call.endedAt = new Date(Date.now() + stack.clock.skewMs).toISOString();
+  };
 
-  test('it holds the slot during the setup window and releases it after, and reading the calls from Sent, which still lists it as initiated, changes nothing', async () => {
+  test('a connected call that Sent never marks as answered keeps its slot for as long as it lasts', async () => {
     const tenant = await create(FITNESS);
-    const stuck = await stack.place({ number: tenant.number, peer: '+12125550142', stuck: true });
-    assert.equal(stuck.outcome, 'connected');
-    assert.equal(stack.mock.state.calls.get(stuck.callId as string)?.status, 'INITIATED');
-
-    const early = await stack.place({ number: tenant.number, peer: '+12125550143', durationMs: 100 });
-    assert.equal(early.reason, 'busy');
-
-    // Sent's own record still says INITIATED, with no end time, which Sent documents as live. Reading it settles nothing.
-    await stack.tenants.reconcile(tenant.id);
-    stack.clock.skewMs = 60_000;
-    assert.equal((await stack.place({ number: tenant.number, peer: '+12125550144', durationMs: 100 })).reason, 'busy');
-
-    stack.clock.skewMs = 130_000;
-    await stack.tenants.reconcile(tenant.id);
-    assert.equal((await stack.place({ number: tenant.number, peer: '+12125550145', durationMs: 100 })).outcome, 'connected');
-    assert.equal((await stack.store.getCall(tenant.id, stuck.callId as string))?.status, 'initiated', 'the row is kept as Sent reports it');
+    const quiet = await stack.place({ number: tenant.number, peer: '+12125550142', noAnswerSignal: true, durationMs: 60_000 });
+    assert.equal(quiet.outcome, 'connected');
+    assert.equal(stack.mock.state.calls.get(quiet.callId as string)?.status, 'INITIATED', 'Sent\'s record has no answered state');
+    assert.equal(await busy(tenant.number!), true);
+    for (const seconds of [60, 130, 164, 900, 3000]) {
+      stack.clock.skewMs = seconds * 1000;
+      assert.equal(await busy(tenant.number!), true, `second call at ${seconds} s`);
+    }
+    assert.equal((await stack.store.getCall(tenant.id, quiet.callId as string))?.status, 'initiated');
   });
 
-  test('a call that is answered keeps its slot beyond the setup window', async () => {
+  test('a call that ends normally frees its slot at once', async () => {
     const tenant = await create(FITNESS);
-    await stack.place({ number: tenant.number, peer: '+12125550142', durationMs: 60_000 });
-    stack.clock.skewMs = 130_000;
-    assert.equal((await stack.place({ number: tenant.number, peer: '+12125550143', durationMs: 100 })).reason, 'busy');
+    await stack.place({ number: tenant.number, peer: '+12125550142', noAnswerSignal: true, durationMs: 400 });
+    assert.equal(await busy(tenant.number!), true);
+    await stack.settle(900);
+    assert.equal((await stack.place({ number: tenant.number, peer: '+12125550144', durationMs: 100 })).outcome, 'connected');
   });
 
-  test('a call whose end webhook was lost is settled by reading the calls from Sent, which frees the slot at once', async () => {
+  test('a call whose end webhook was lost is settled by the next question at the limit, and that call is admitted', async () => {
     const tenant = await create(FITNESS);
     const lost = await stack.place({ number: tenant.number, peer: '+12125550142', durationMs: 100, loseEnd: true });
     await stack.settle(500);
     assert.equal(stack.mock.state.calls.get(lost.callId as string)?.status, 'COMPLETED');
     assert.equal((await stack.store.getCall(tenant.id, lost.callId as string))?.status, 'answered');
-    assert.equal((await stack.place({ number: tenant.number, peer: '+12125550143', durationMs: 100 })).reason, 'busy');
-    await stack.tenants.reconcile(tenant.id);
+    assert.equal((await stack.place({ number: tenant.number, peer: '+12125550143', durationMs: 100 })).outcome, 'connected');
     assert.equal((await stack.store.getCall(tenant.id, lost.callId as string))?.status, 'completed');
+  });
+
+  test('a call this app holds as initiated, which Sent lists as ended, no longer blocks the tenant', async () => {
+    const tenant = await create(FITNESS);
+    const stuck = await stack.place({ number: tenant.number, peer: '+12125550142', stuck: true });
+    assert.equal(await busy(tenant.number!), true);
+    endAtSent(stuck.callId as string);
+    stack.clock.skewMs = 120_000;
+    assert.equal((await stack.place({ number: tenant.number, peer: '+12125550144', durationMs: 100 })).outcome, 'connected');
+    assert.equal((await stack.store.getCall(tenant.id, stuck.callId as string))?.status, 'completed');
+  });
+
+  test('a call Sent still lists as live keeps its slot until the stale limit, never before', async () => {
+    const tenant = await create({ ...FITNESS, maxCallSeconds: 600 });
+    await stack.place({ number: tenant.number, peer: '+12125550142', stuck: true });
+    for (const seconds of [130, 500, 890]) {
+      stack.clock.skewMs = seconds * 1000;
+      assert.equal(await busy(tenant.number!), true, `at ${seconds} s`);
+    }
+    stack.clock.skewMs = 901_000;
     assert.equal((await stack.place({ number: tenant.number, peer: '+12125550144', durationMs: 100 })).outcome, 'connected');
   });
 
-  test('a live call that Sent no longer lists is closed by reading the calls, once the list reaches back to it', async () => {
+  test('a read of Sent\'s calls that fails keeps the call counted, and a later read settles it', async () => {
+    const tenant = await create(FITNESS);
+    const stuck = await stack.place({ number: tenant.number, peer: '+12125550142', stuck: true });
+    endAtSent(stuck.callId as string);
+    stack.mock.callList.fail = true;
+    assert.equal(await busy(tenant.number!), true);
+    stack.mock.callList.fail = false;
+    assert.equal((await stack.place({ number: tenant.number, peer: '+12125550144', durationMs: 100 })).outcome, 'connected');
+  });
+
+  test('a read that answers too late is given up on inside the time Sent waits for the callback', async () => {
+    const tenant = await create(FITNESS);
+    const stuck = await stack.place({ number: tenant.number, peer: '+12125550142', stuck: true });
+    endAtSent(stuck.callId as string);
+    stack.mock.callList.delayMs = 2500;
+    const started = Date.now();
+    assert.equal(await busy(tenant.number!), true);
+    assert.ok(Date.now() - started < 2000, `answered after ${Date.now() - started} ms`);
+  });
+
+  test('a live call that Sent no longer lists is closed once the list reaches back to it, and not before', async () => {
     const tenant = await create(FITNESS);
     const gone = await stack.place({ number: tenant.number, peer: '+12125550142', stuck: true, unlisted: true });
     stack.clock.skewMs = 30_000;
-    await stack.tenants.reconcile(tenant.id);
-    assert.equal((await stack.store.getCall(tenant.id, gone.callId as string))?.status, 'initiated', 'too young to close');
+    assert.equal(await busy(tenant.number!), true, 'too young to judge');
     stack.clock.skewMs = 130_000;
-    await stack.tenants.reconcile(tenant.id);
+    assert.equal((await stack.place({ number: tenant.number, peer: '+12125550144', durationMs: 100 })).outcome, 'connected');
     const closed = (await stack.store.getCall(tenant.id, gone.callId as string))!;
     assert.equal(closed.status, 'failed');
     assert.equal(closed.failureReason, 'lost_track');
   });
 
+  test('simultaneous questions at a limit of one admit exactly one, with the read of Sent in between', async () => {
+    const tenant = await create(FITNESS);
+    await stack.place({ number: tenant.number, peer: '+12125550142', durationMs: 100, loseEnd: true });
+    await stack.settle(500);
+    stack.mock.callList.delayMs = 40;
+    const answers = await Promise.all(Array.from({ length: 6 }, (_, i) => stack.place({ number: tenant.number, peer: `+1212555015${i}`, durationMs: 2000 })));
+    assert.equal(answers.filter((answer) => answer.outcome === 'connected').length, 1);
+    assert.equal(answers.filter((answer) => answer.reason === 'busy').length, 5);
+  });
+
+  test('Sent is not read below the limit', async () => {
+    const tenant = await create({ ...FITNESS, maxConcurrentCalls: 3 });
+    await stack.place({ number: tenant.number, peer: '+12125550142', durationMs: 2000 });
+    await stack.place({ number: tenant.number, peer: '+12125550143', durationMs: 2000 });
+    assert.equal(stack.mock.callList.requests, 0);
+  });
+
   test('the tenant page says which calls count and why a call was turned away as busy', async () => {
     const tenant = await create(FITNESS);
-    const stuck = await stack.place({ number: tenant.number, peer: '+12125550142', stuck: true });
+    const quiet = await stack.place({ number: tenant.number, peer: '+12125550142', noAnswerSignal: true, durationMs: 60_000 });
     await stack.place({ number: tenant.number, peer: '+12125550143', durationMs: 100 });
-    let calls = await callersInWindow(tenant.id);
-    const counted = calls.find((call) => call.id === stuck.callId)!;
+    const calls = await callsOf(tenant.id);
+    const counted = calls.find((call) => call.id === quiet.callId)!;
     assert.equal(counted.countsAsLive, true);
-    assert.match(counted.liveNote ?? '', /counts against the limit/i);
-    const busy = calls.find((call) => call.decisionReason === 'concurrent_limit')!;
-    assert.match(busy.outcome ?? '', /^Turned away at the concurrent call limit\./);
-    assert.match(busy.outcome ?? '', /marked as counting/);
-
-    stack.clock.skewMs = 130_000;
-    calls = await callersInWindow(tenant.id);
-    const dropped = calls.find((call) => call.id === stuck.callId)!;
-    assert.equal(dropped.countsAsLive, false);
-    assert.match(dropped.liveNote ?? '', /no longer counts.*120 seconds/i);
+    assert.match(counted.liveNote ?? '', /^Counts against the limit because Sent has not reported it ended\./);
+    const turnedAway = calls.find((call) => call.decisionReason === 'concurrent_limit')!;
+    assert.match(turnedAway.outcome ?? '', /^Turned away at the concurrent call limit\./);
+    assert.match(turnedAway.outcome ?? '', /marked as counting/);
+    stack.clock.skewMs = 3_901_000;
+    const later = (await callsOf(tenant.id)).find((call) => call.id === quiet.callId)!;
+    assert.equal(later.countsAsLive, false);
+    assert.match(later.liveNote ?? '', /^No longer counts against the limit: nothing was heard from it for longer than the longest call plus five minutes\./);
     assert.equal((await stack.tenants.detail((await stack.store.getTenant(tenant.id))!)).live, 0);
   });
 });
