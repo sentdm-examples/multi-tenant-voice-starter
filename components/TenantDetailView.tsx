@@ -145,7 +145,7 @@ export function TenantDetailView({ id }: { id: string }) {
 
       <BrowserCallPanel tenant={data} />
 
-      <Section id="limits" title="Limits" hint={data.enforcedBy === 'sent_and_app' ? 'Written to the tenant\u2019s agent at Sent, which turns a call over the limit away. This app also applies them to every call question it is asked.' : 'This app applies them to every call question. This tenant has no agent, so Sent holds no limits for it.'}>
+      <Section id="limits" title="Limits" hint={`${data.enforcedBy === 'sent_and_app' ? 'Written to the tenant\u2019s agent at Sent, which turns a call over the limit away. This app also applies them to every call question it is asked.' : 'This app applies them to every call question. This tenant has no agent, so Sent holds no limits for it.'} A call counts as live until its end event. An unanswered call stops counting after the setup window, and an answered one after its longest length plus five minutes. Recent calls below say which calls count.`}>
         <div className="stack">
           <Tiles
             items={[
@@ -209,7 +209,10 @@ export function TenantDetailView({ id }: { id: string }) {
                       <CallStatusPill status={call.status} />
                     </td>
                     <td>{seconds(call.durationSeconds)}</td>
-                    <td className="reason">{call.outcome ?? (call.failureReason ? <span className="mono">{call.failureReason}</span> : '')}</td>
+                    <td className="reason">
+                      {call.outcome ?? (call.failureReason ? <span className="mono">{call.failureReason}</span> : '')}
+                      {call.liveNote && <div className="muted live-note">{call.liveNote}</div>}
+                    </td>
                   </tr>
                 ))}
               </tbody>

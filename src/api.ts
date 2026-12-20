@@ -6,7 +6,7 @@ import { clientAddress, HttpError, json, readJson, sameOrigin, UNKNOWN_ADDRESS }
 import { createLimiter } from './rate-limiter';
 import { createPlatformSetup } from './platform';
 import { createSessionCodec } from './sessions';
-import { callView, buildSummary, usageView } from './views';
+import { callView, buildSummary, liveRuleOf, usageView } from './views';
 import type { Store } from './store';
 import { EMPTY_USAGE } from './store';
 import type { Tenants } from './tenants';
@@ -82,7 +82,7 @@ export function createApi(deps: ApiDeps): Api {
 
   async function listTenants(): Promise<TenantList> {
     const since = new Date(now() - USAGE_DAYS * 24 * 60 * 60_000);
-    const [rows, usage, live] = await Promise.all([store.listTenants(), store.usageByTenant(since), store.liveByTenant(new Date(now()))]);
+    const [rows, usage, live] = await Promise.all([store.listTenants(), store.usageByTenant(since), store.liveByTenant(new Date(now()), config.callSetupSeconds)]);
     const summaries: TenantSummary[] = rows.map((row) => buildSummary(row, { usage: usage.get(row.id) ?? EMPTY_USAGE, live: live.get(row.id) ?? 0 }));
     const total = { ...EMPTY_USAGE };
     for (const value of usage.values()) {
@@ -155,7 +155,7 @@ export function createApi(deps: ApiDeps): Api {
       const status = url.searchParams.get('status');
       const allowed = ['initiated', 'answered', 'completed', 'failed', 'rejected'] as const;
       const filter = allowed.find((candidate) => candidate === status);
-      return json({ calls: (await store.listCalls(tenant.id, { limit, ...(filter && { status: filter }) })).map(callView) });
+      return json({ calls: (await store.listCalls(tenant.id, { limit, ...(filter && { status: filter }) })).map((call) => callView(call, now(), liveRuleOf(tenant, config))) });
     }
 
     if (parts.length === 3 && method === 'POST') {

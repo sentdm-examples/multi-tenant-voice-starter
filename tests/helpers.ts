@@ -50,6 +50,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     defaultAllowedCountries: ['US'],
     defaultMaxCallSeconds: 3600,
     accountCallCap: 50,
+    callSetupSeconds: 120,
     ...overrides,
   };
 }

@@ -65,3 +65,30 @@ export function decide(input: DecisionInput): Decision {
 // event to arrive. Without it, one lost event would hold a concurrency slot forever.
 export const STALE_GRACE_SECONDS = 300;
 export const staleAfterSeconds = (limits: Pick<TenantLimits, 'maxCallSeconds'>): number => limits.maxCallSeconds + STALE_GRACE_SECONDS;
+
+// How long a call may stay `initiated` with no event at all and still hold a slot. A call that is being set up rings for 30 seconds on
+// a forwarded call and a little longer between two app users, and its call.answered event follows at once. A call that has been
+// initiated for longer with nothing heard is one whose windows were closed or whose events were lost: Sent's own record of such a
+// call stayed INITIATED, with no end time, for more than 25 minutes when it was observed on 2026-12-16, so Sent's list cannot end it.
+// Counting it for the tenant's whole longest call blocked a tenant with a limit of one for over an hour. An answered call is not
+// affected: it counts until its end event, or until it goes stale.
+export const CALL_SETUP_SECONDS = 120;
+
+export interface LiveRule {
+  staleAfterSeconds: number;
+  setupSeconds: number;
+}
+
+export interface LiveCall {
+  status: 'initiated' | 'answered' | 'completed' | 'failed' | 'rejected';
+  // When the call was last heard from: admitted, or moved by an event or a read from Sent.
+  updatedAt: string;
+}
+
+// The one definition of "this call uses a slot", written out in SQL by the stores. Keep them together.
+export function countsAsLive(call: LiveCall, nowMs: number, rule: LiveRule): boolean {
+  if (call.status !== 'initiated' && call.status !== 'answered') return false;
+  const quietSeconds = (nowMs - Date.parse(call.updatedAt)) / 1000;
+  if (quietSeconds > rule.staleAfterSeconds) return false;
+  return call.status === 'answered' || quietSeconds <= Math.min(rule.setupSeconds, rule.staleAfterSeconds);
+}

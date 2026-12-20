@@ -204,13 +204,38 @@ describe('max concurrent calls', () => {
     assert.equal(answers.length - admitted.length, 6);
   });
 
-  test('a call whose end never arrived stops holding a slot after the stale window', async () => {
-    const { number, secret } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1, maxCallSeconds: 600 });
-    await ask(app, question({ number }), secret);
+  test('an answered call whose end never arrived stops holding a slot after the stale window', async () => {
+    const { number, secret, profileId } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1, maxCallSeconds: 600 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    await deliver(app, callEvent({ event: 'call.answered', accountId: profileId, callId: first.callId, number }));
     app.clock.now += 899_000;
     assert.equal(((await ask(app, question({ number }), secret)).body.action as { action: string }).action, 'reject');
     app.clock.now += 2_000;
     assert.equal(((await ask(app, question({ number }), secret)).body.action as { action: string }).action, 'connectToNumber');
+  });
+
+  test('a call that stays initiated with no event stops holding a slot after the setup window, not after the longest call', async () => {
+    const { number, secret } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1, maxCallSeconds: 3600 });
+    await ask(app, question({ number }), secret);
+    app.clock.now += 119_000;
+    assert.equal(((await ask(app, question({ number }), secret)).body.action as { action: string }).action, 'reject');
+    app.clock.now += 2_000;
+    assert.equal(((await ask(app, question({ number }), secret)).body.action as { action: string }).action, 'connectToNumber');
+  });
+
+  test('the setup window is a setting', async () => {
+    const wide = await createTestApp({ callSetupSeconds: 600 });
+    try {
+      const { number, secret } = await makeTenant(wide, { routing: 'callback', maxConcurrentCalls: 1 });
+      await ask(wide, question({ number }), secret);
+      wide.clock.now += 300_000;
+      assert.equal(((await ask(wide, question({ number }), secret)).body.action as { action: string }).action, 'reject');
+      wide.clock.now += 301_000;
+      assert.equal(((await ask(wide, question({ number }), secret)).body.action as { action: string }).action, 'connectToNumber');
+    } finally {
+      await wide.close();
+    }
   });
 
   test('calls over the limit are counted as limit hits in usage', async () => {

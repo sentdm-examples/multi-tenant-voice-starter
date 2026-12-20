@@ -174,7 +174,7 @@ describe('tenants', () => {
     const { body } = await call(`/api/operator/tenants/${tenant.id}/calls`);
     assert.equal(body.calls.length, 3);
     const outcomes = body.calls.map((c: { outcome: string | null }) => c.outcome);
-    assert.ok(outcomes.includes('Turned away at the concurrent call limit.'));
+    assert.ok(outcomes.some((text: string | null) => text?.startsWith('Turned away at the concurrent call limit.')));
     assert.ok(outcomes.some((text: string | null) => text?.includes('country is not in the allowed list')));
     const rejected = await call(`/api/operator/tenants/${tenant.id}/calls?status=rejected&limit=1`);
     assert.equal(rejected.body.calls.length, 1);

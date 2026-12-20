@@ -44,6 +44,7 @@ const CALL_FAILURES: Record<string, string> = {
   insufficient_balance: 'The balance was at or below zero when the call started.',
   payment_method_missing: 'Sending and calls are paused because the account has no payment method.',
   destination_blocked: 'Sent does not allow calls to that country.',
+  lost_track: 'This app lost track of the call. Sent no longer lists it and no end event arrived, so it was closed here.',
 };
 
 export const explainCallFailure = (reason: string | null | undefined): string | null => (reason && CALL_FAILURES[reason]) || null;

@@ -95,6 +95,8 @@ interface Call {
   endedAt: string | null;
   durationSeconds: number | null;
   price: number | null;
+  // A call the mock leaves out of GET /v3/voice/calls, to try a call that Sent no longer lists.
+  unlisted?: boolean;
 }
 interface Webhook {
   id: string;
@@ -361,7 +363,7 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
       if (isReply(profile)) return profile;
       const number = url(req).searchParams.get('number');
       const size = Math.min(100, Number(url(req).searchParams.get('page_size') ?? 20) || 20);
-      const list = [...calls.values()].filter((call) => call.profileId === profile?.id && (!number || call.number === number)).sort((x, y) => y.startedAt.localeCompare(x.startedAt)).slice(0, size);
+      const list = [...calls.values()].filter((call) => call.profileId === profile?.id && (!number || call.number === number) && !call.unlisted).sort((x, y) => y.startedAt.localeCompare(x.startedAt)).slice(0, size);
       return ok({ calls: list.map(callJson), pagination: { has_more: false, page: 1 } });
     }
     if (family === 'channels' && a === 'voice') return numberRoute(req, method, b, c, body, sandbox);
@@ -573,15 +575,16 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
 
   const live = (predicate: (call: Call) => boolean) => [...calls.values()].filter((call) => (call.status === 'INITIATED' || call.status === 'ANSWERED') && predicate(call)).length;
 
-  const finish = async (call: Call, status: 'COMPLETED' | 'FAILED', reason: string | null, duplicate: boolean) => {
+  const finish = async (call: Call, status: 'COMPLETED' | 'FAILED', reason: string | null, duplicate: boolean, silent = false) => {
     call.status = status;
     call.endedAt = new Date(options.now()).toISOString();
     call.failureReason = reason;
     if (status === 'COMPLETED') {
       call.durationSeconds = Math.max(1, Math.round((options.now() - Date.parse(call.startedAt)) / 1000));
       call.price = Math.round(Math.ceil(call.durationSeconds / 60) * PRICE_PER_MINUTE * 1e6) / 1e6;
+      if (silent) return;
       await deliver('call.completed', call, { duration_seconds: call.durationSeconds, price: call.price }, duplicate);
-    } else await deliver('call.failed', call, reason ? { reason } : {}, duplicate);
+    } else if (!silent) await deliver('call.failed', call, reason ? { reason } : {}, duplicate);
   };
 
   // Places a simulated call. Resolves once the call is decided and answered or turned away. The rest of the call goes on in the background.
@@ -593,6 +596,10 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
     const peer = str(body.peer);
     const durationMs = typeof body.durationMs === 'number' ? Math.max(0, body.durationMs) : 3000;
     const duplicate = body.duplicate === true;
+    // stuck: the call is admitted and never answered or ended, as a browser call whose windows were closed. Sent's record stays INITIATED.
+    // loseEnd: the call ends at Sent, and its end webhook never arrives. unlisted: GET /v3/voice/calls leaves the call out.
+    const stuck = body.stuck === true;
+    const loseEnd = body.loseEnd === true;
     const agent = record.agentId ? agents.get(record.agentId) : undefined;
     const call: Call = {
       id: `call_${randomUUID()}`,
@@ -609,6 +616,7 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
       endedAt: null,
       durationSeconds: null,
       price: null,
+      unlisted: body.unlisted === true,
     };
     calls.set(call.id, call);
     // Sent sends call.initiated before its own checks run.
@@ -626,12 +634,13 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
     }
 
     const connect = async () => {
+      if (stuck) return;
       call.status = 'ANSWERED';
       await deliver('call.answered', call, {}, duplicate);
       if (agent) await deliver('call.agent_connected', call, {}, duplicate);
       const timer = setTimeout(() => {
         timers.delete(timer);
-        void finish(call, 'COMPLETED', null, duplicate);
+        void finish(call, 'COMPLETED', null, duplicate, loseEnd);
       }, durationMs);
       timers.add(timer);
     };
@@ -758,7 +767,9 @@ Settings, as environment variables:
 
 Control routes, no key needed:
   POST /__mock/calls     {"number":"+12125550101","peer":"+12125550142","direction":"inbound","durationMs":3000,"duplicate":false}
-                         places a simulated call and answers how it was decided
+                         places a simulated call and answers how it was decided. Add "stuck":true for a call that is
+                         never answered and never ends, "loseEnd":true for a call whose end webhook is never sent, and
+                         "unlisted":true for a call that GET /v3/voice/calls leaves out
   POST /__mock/webhook   {"url":"http://127.0.0.1:3000/webhooks/sent","secret":"whsec_..."}
   GET  /__mock/state     what the mock holds`;
 

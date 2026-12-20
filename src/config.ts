@@ -1,4 +1,5 @@
 import { normalizeCountries } from './countries';
+import { CALL_SETUP_SECONDS } from './policy';
 
 const PLACEHOLDER_PREFIX = 'change-me';
 
@@ -27,6 +28,8 @@ export interface Config {
   defaultMaxCallSeconds: number;
   // The concurrent call cap of the whole Sent account. Sent's own default is 50. Used to warn when the tenant limits add up to more.
   accountCallCap: number;
+  // How long a call may stay initiated, with no event, and still count against a tenant's concurrent call limit.
+  callSetupSeconds: number;
 }
 
 export class ConfigError extends Error {
@@ -36,6 +39,8 @@ export class ConfigError extends Error {
 }
 
 export const MIN_CALL_SECONDS = 60;
+export const MIN_CALL_SETUP_SECONDS = 30;
+export const MAX_CALL_SETUP_SECONDS = 3600;
 export const MAX_CALL_SECONDS = 14_400;
 const MAX_PLATFORM_NAME = 60;
 
@@ -114,6 +119,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const defaultMaxConcurrentCalls = integer('DEFAULT_MAX_CONCURRENT_CALLS', 5, 1, 10_000);
   const defaultMaxCallSeconds = integer('DEFAULT_MAX_CALL_SECONDS', 3600, MIN_CALL_SECONDS, MAX_CALL_SECONDS);
   const accountCallCap = integer('ACCOUNT_CALL_CAP', 50, 1, 100_000);
+  const callSetupSeconds = integer('CALL_SETUP_SECONDS', CALL_SETUP_SECONDS, MIN_CALL_SETUP_SECONDS, MAX_CALL_SETUP_SECONDS);
 
   const platformName = value('PLATFORM_NAME') ?? 'Northwind Voice';
   if (platformName.length > MAX_PLATFORM_NAME) problems.push(`PLATFORM_NAME must be ${MAX_PLATFORM_NAME} characters or fewer`);
@@ -169,5 +175,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     defaultAllowedCountries,
     defaultMaxCallSeconds,
     accountCallCap,
+    callSetupSeconds,
   };
 }

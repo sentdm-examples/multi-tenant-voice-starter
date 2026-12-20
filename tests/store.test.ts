@@ -320,6 +320,36 @@ describe('reading calls', () => {
     assert.equal((await store.usage('t1', at(1000))).calls, 0);
   });
 
+  test('a call still initiated after the setup window with no activity stops counting, an answered one keeps counting', async () => {
+    await seed(1);
+    await admit('t1', 'stuck', T0, 5);
+    await admit('t1', 'talking', T0, 5);
+    await store.applyCallEvent('e-answered', 't1', event('talking', 'call.answered', { occurredAt: at(5).toISOString() }), at(5));
+    assert.equal(await store.countLive('t1', at(119), 3900, 120), 2);
+    assert.equal(await store.countLive('t1', at(121), 3900, 120), 1);
+    assert.equal(await store.countLive('t1', at(121), 3900), 2, 'without a setup window the old rule applies');
+    assert.equal((await store.liveByTenant(at(121), 120)).get('t1'), 1);
+  });
+
+  test('a stuck initiated call does not hold the slot of a new call once the setup window has passed', async () => {
+    await seed(1);
+    await admit('t1', 'stuck', T0, 1);
+    const withWindow = (callId: string, now: Date) =>
+      store.admitCall(
+        { tenantId: 't1', callId, number: '+12125550101', direction: 'inbound', peerCountry: 'US', peerMasked: '+1212***0142', now, staleAfterSeconds: 3900, setupSeconds: 120 },
+        (live) => (live >= 1 ? { admit: false, reason: 'concurrent_limit' } : { admit: true }),
+      );
+    assert.equal((await withWindow('early', at(60))).call.decision, 'rejected');
+    assert.equal((await withWindow('late', at(130))).call.decision, 'admitted');
+  });
+
+  test('a call that is really connected is never dropped from the count by the setup window', async () => {
+    await seed(1);
+    await admit('t1', 'live', T0, 1);
+    await store.applyCallEvent('e1', 't1', event('live', 'call.answered', { occurredAt: at(10).toISOString() }), at(10));
+    assert.equal(await store.countLive('t1', at(1800), 3900, 120), 1);
+  });
+
   test('liveByTenant counts each tenant on its own', async () => {
     await seed(1);
     await seed(2);
@@ -371,6 +401,18 @@ describe('upsertSentCalls', () => {
     assert.equal(await store.countLive('t1', at(3950), 3900), 0);
   });
 
+  test('a call Sent shows with an end time is settled even when its status still reads initiated', async () => {
+    await seed(1);
+    await admit('t1', 'odd', T0, 5);
+    await store.upsertSentCalls('t1', [record('odd', 'initiated', { endedAt: at(30).toISOString(), durationSeconds: 30 })], at(60));
+    const settled = (await store.getCall('t1', 'odd'))!;
+    assert.equal(settled.status, 'completed');
+    assert.equal(await store.countLive('t1', at(61), 3900), 0);
+    await admit('t1', 'odd2', T0, 5);
+    await store.upsertSentCalls('t1', [record('odd2', 'initiated', { endedAt: at(30).toISOString(), failureReason: 'no_answer' })], at(60));
+    assert.equal((await store.getCall('t1', 'odd2'))?.status, 'failed');
+  });
+
   test('a call this app rejected stays rejected when Sent lists it as failed', async () => {
     await seed(1);
     await admit('t1', 'c1', T0, 1, 'country_not_allowed');
@@ -384,6 +426,36 @@ describe('upsertSentCalls', () => {
     await admit('t1', 'c1', T0, 5);
     assert.equal(await store.upsertSentCalls('t2', [record('c1', 'completed')], at(5)), 0);
     assert.equal((await store.getCall('t1', 'c1'))?.status, 'initiated');
+  });
+});
+
+describe('settleUnlisted', () => {
+  test('closes a live call that Sent no longer lists, only when the list reaches back to the call and the call is old enough', async () => {
+    await seed(1);
+    await admit('t1', 'old-unlisted', T0, 9);
+    await admit('t1', 'old-listed', T0, 9);
+    await admit('t1', 'young-unlisted', at(100), 9);
+    await admit('t1', 'older-than-list', at(-5000), 9);
+    await store.applyCallEvent('e1', 't1', event('old-unlisted', 'call.answered'), at(1));
+    // The list reaches back to T0 minus 10 seconds, so it covers every call except the one that started 5000 seconds earlier.
+    const changed = await store.settleUnlisted('t1', { number: '+12125550101', listedIds: ['old-listed'], coveredFrom: at(-10).toISOString(), olderThan: at(50) }, at(200));
+    assert.equal(changed, 1);
+    const closed = (await store.getCall('t1', 'old-unlisted'))!;
+    assert.equal(closed.status, 'failed');
+    assert.equal(closed.failureReason, 'lost_track');
+    assert.equal(closed.endedAt, at(200).toISOString());
+    assert.equal((await store.getCall('t1', 'old-listed'))?.status, 'initiated');
+    assert.equal((await store.getCall('t1', 'young-unlisted'))?.status, 'initiated');
+    assert.equal((await store.getCall('t1', 'older-than-list'))?.status, 'initiated');
+  });
+
+  test('a list that covers all the history (coveredFrom null) settles every old unlisted live call, and never touches another tenant', async () => {
+    await seed(1);
+    await seed(2);
+    await admit('t1', 'a', T0, 9);
+    await admit('t2', 'b', T0, 9);
+    assert.equal(await store.settleUnlisted('t1', { number: '+12125550101', listedIds: [], coveredFrom: null, olderThan: at(50) }, at(200)), 1);
+    assert.equal((await store.getCall('t2', 'b'))?.status, 'initiated');
   });
 });
 

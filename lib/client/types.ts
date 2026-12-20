@@ -89,6 +89,10 @@ export interface CallView {
   price: number | null;
   startedAt: string;
   endedAt: string | null;
+  // True while the call uses one of the tenant's concurrent call slots. Always false for a call that has ended.
+  countsAsLive: boolean;
+  // For a call that has not ended, why it does or does not count against the limit. Null for a call that has ended.
+  liveNote: string | null;
 }
 
 export interface TenantDetail extends TenantSummary {

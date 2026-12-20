@@ -71,12 +71,12 @@ export function routeAnswer(tenant: Pick<TenantRow, 'forwardNumber'>, question: 
 export interface CallbackDeps {
   store: Store;
   secretBox: SecretBox;
-  config: Pick<Config, 'sandbox'>;
+  config: Pick<Config, 'sandbox' | 'callSetupSeconds'>;
   now: () => number;
 }
 
 export function createCallback(deps: CallbackDeps): (req: Request) => Promise<Response> {
-  const { store, secretBox, now } = deps;
+  const { store, secretBox, config, now } = deps;
 
   return async (req) => {
     let raw: Buffer;
@@ -112,7 +112,7 @@ export function createCallback(deps: CallbackDeps): (req: Request) => Promise<Re
 
     // The test question from POST /v3/channels/voice/{number}/test is decided the same way and recorded nowhere.
     if (question.test) {
-      const decision = verdict(await store.countLive(tenant.id, new Date(now()), staleAfterSeconds(limits)));
+      const decision = verdict(await store.countLive(tenant.id, new Date(now()), staleAfterSeconds(limits), config.callSetupSeconds));
       return json(decision.admit && route ? route : rejectAnswer(decision.admit ? 'unsupported' : decision.reason));
     }
 
@@ -128,6 +128,7 @@ export function createCallback(deps: CallbackDeps): (req: Request) => Promise<Re
           peerMasked: peerNumber ? maskNumber(peerNumber) || null : null,
           now: new Date(now()),
           staleAfterSeconds: staleAfterSeconds(limits),
+          setupSeconds: config.callSetupSeconds,
         },
         verdict,
       );

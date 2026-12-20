@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { countryAllowed, decide, peerOf, STALE_GRACE_SECONDS, staleAfterSeconds } from '../src/policy';
+import { describe, test } from 'node:test';
+import { CALL_SETUP_SECONDS, countryAllowed, countsAsLive, decide, peerOf, STALE_GRACE_SECONDS, staleAfterSeconds } from '../src/policy';
 
 const limits = { maxConcurrentCalls: 2, allowedCountries: ['US', 'CA'], maxCallSeconds: 3600 };
 const us = peerOf('inbound', { kind: 'number', number: '+12125550142' }, undefined);
@@ -65,4 +65,29 @@ test('a call this app cannot route is declined', () => {
 test('a call stays live for the tenant call length plus five minutes', () => {
   assert.equal(STALE_GRACE_SECONDS, 300);
   assert.equal(staleAfterSeconds({ maxCallSeconds: 3600 }), 3900);
+});
+
+describe('which calls count as live', () => {
+  const now = Date.parse('2026-12-20T12:10:00Z');
+  const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
+  const rule = { staleAfterSeconds: 3900, setupSeconds: 120 };
+
+  test('the setup window defaults to two minutes', () => {
+    assert.equal(CALL_SETUP_SECONDS, 120);
+  });
+
+  test('a call still initiated after the setup window with no activity no longer counts', () => {
+    assert.equal(countsAsLive({ status: 'initiated', updatedAt: ago(119) }, now, rule), true);
+    assert.equal(countsAsLive({ status: 'initiated', updatedAt: ago(121) }, now, rule), false);
+  });
+
+  test('an answered call keeps counting until it is stale, and a finished call never counts', () => {
+    assert.equal(countsAsLive({ status: 'answered', updatedAt: ago(3000) }, now, rule), true);
+    assert.equal(countsAsLive({ status: 'answered', updatedAt: ago(3901) }, now, rule), false);
+    for (const status of ['completed', 'failed', 'rejected'] as const) assert.equal(countsAsLive({ status, updatedAt: ago(1) }, now, rule), false);
+  });
+
+  test('the setup window never outlasts the stale limit', () => {
+    assert.equal(countsAsLive({ status: 'initiated', updatedAt: ago(70) }, now, { staleAfterSeconds: 60, setupSeconds: 120 }), false);
+  });
 });
