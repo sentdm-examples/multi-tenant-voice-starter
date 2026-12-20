@@ -51,7 +51,7 @@ The change reaches calls that start after it. Calls already going keep the setti
 
 ## What the app counts
 
-A call is live from `call.initiated` until `call.completed` or `call.failed`. Events can arrive in any order and any of them can arrive twice, so the app records each event id once and never moves a call backwards. A call whose end event never arrives stops counting after `max_call_seconds` plus five minutes, and `Reconcile calls` in the console settles it from `GET /v3/voice/calls`.
+A call is live from its question or its `call.initiated` event until `call.completed` or `call.failed`. Events can arrive in any order and any of them can arrive twice, so the app records each event id once and never moves a call backwards. A call whose end event never arrives would hold a slot for ever, so it stops counting when nothing has been heard from it for long enough: 120 seconds (`CALL_SETUP_SECONDS`) for a call that is still `initiated`, and `max_call_seconds` plus five minutes for an answered call. `Reconcile calls` in the console settles a call that Sent reports as ended from `GET /v3/voice/calls`. The tenant page marks which calls count and says why a call was turned away as busy.
 
 Sent counts agent calls per agent. This app counts every call on the tenant's number, including calls the tenant's own app places. The two can differ by those calls.
 

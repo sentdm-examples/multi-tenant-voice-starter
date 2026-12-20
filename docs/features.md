@@ -33,7 +33,7 @@ Each tenant has three limits. They start from the defaults in `.env` and change 
 | --- | --- | --- |
 | Max concurrent calls | `limits.max_concurrent_calls` | Counts the tenant's live calls and turns the call over the limit away with `reject` and `busy` |
 | Allowed countries | `limits.allowed_countries` | Declines a call whose other party is in another country, with `reject` and `declined` |
-| Max call length | `limits.max_call_seconds` | Written to the agent, which Sent enforces. It also decides when an unfinished call stops counting as live |
+| Max call length | `limits.max_call_seconds` | Written to the agent, which Sent enforces. It also decides when an answered call that never ended stops counting as live |
 
 Changing a limit writes it to the agent first. Sent's docs say a `PATCH` replaces `limits` whole and that keys left out return to their defaults, so the app always sends all three. If Sent refuses, nothing changes here, and the console never shows limits that Sent does not hold. A change reaches calls that start after it. Calls already going keep the settings they started with.
 
@@ -59,9 +59,20 @@ Delete turns the number off, unbinds the agent, deletes it, deletes the sender p
 
 `Refresh from Sent` reads the number and the agent again. It updates where calls are routed, which settles a number that was `agent_pending`, and it notices when Sent holds other limits than the console, for example after someone edited the agent in the Sent dashboard. The tenant then shows `Needs attention`, and saving the limits again fixes it.
 
-`Reconcile calls` reads the tenant's recent calls from `GET /v3/voice/calls`, filtered by its number and scoped by `x-profile-id`. It fills in the caller's country for agent calls, which the webhooks do not carry, and it settles calls whose end event was lost.
+`Reconcile calls` reads the tenant's recent calls from `GET /v3/voice/calls`, filtered by its number and scoped by `x-profile-id`. It fills in the caller's country for agent calls, which the webhooks do not carry, settles calls Sent reports as ended (an `ended_at`, or a final status), and closes a live call that Sent's list no longer holds, as `failed` with the reason `lost_track`, once the list reaches back to the call and the call is older than the setup window. A call Sent still lists as `INITIATED` with no end time is live as far as Sent says, so Reconcile leaves it alone and the setup window ends its count.
 
 `Test the callback` calls `POST /v3/channels/voice/{number}/test`. Sent posts a signed test question to this app and reports whether the answer was valid. The question is flagged `test: true`. The app decides it like a live call and stores nothing. Rotating the callback secret calls `POST /v3/channels/voice/{number}/rotate-secret`. Sent stops signing with the old secret at once, so rotate at a quiet moment.
+
+### Which calls count as live
+
+A call uses one of the tenant's concurrent call slots from the moment the callback admits it. It stops using it when one of these happens:
+
+1. Its `call.completed` or `call.failed` event arrives, or `Reconcile calls` reads it from Sent as ended.
+2. It is still `initiated` and nothing has been heard from it for `CALL_SETUP_SECONDS`, 120 seconds by default (30 to 3600). Any event for the call, or a read from Sent that moves its status, counts as hearing from it. On 2026-12-19 and 2026-12-20 Sent's own record of a stuck call still read `INITIATED` when `Reconcile calls` read it, so Sent cannot be relied on to end such a call.
+3. It was answered and nothing has been heard from it for `max_call_seconds` plus five minutes.
+4. `Reconcile calls` finds that Sent's list no longer holds it (see above).
+
+An answered call is never dropped by rule 2, so a connected call is not over-admitted. The rule depends on `call.answered` arriving for a connected call. For a call between two app users Sent documents `answered_at` as always null, and whether `call.answered` is sent for such a call was not observed. If your calls between app users stay `initiated` while they are connected, raise `CALL_SETUP_SECONDS`, up to 3600. The tenant page marks each recent call that counts, says why a call that does not count stopped, and gives the reason for each call that was turned away as busy.
 
 ## Call from the browser
 

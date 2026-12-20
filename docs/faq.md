@@ -66,7 +66,7 @@ Deduplicate on the `webhook-id` header, which is identical on every attempt at a
 
 **What if the webhooks arrive out of order or one is lost?**
 
-Order is not guaranteed. The app applies an earlier state after a later one without going backwards, so a `call.completed` that arrives before `call.answered` still ends in `completed`. A call whose end event never arrives stops counting after `max_call_seconds` plus five minutes, and `Reconcile calls` settles it from `GET /v3/voice/calls`.
+Order is not guaranteed. The app applies an earlier state after a later one without going backwards, so a `call.completed` that arrives before `call.answered` still ends in `completed`. A call whose end event never arrives stops counting after `CALL_SETUP_SECONDS` (120 by default) while it is still `initiated`, or after `max_call_seconds` plus five minutes once it was answered, and `Reconcile calls` settles it from `GET /v3/voice/calls` when Sent reports it as ended.
 
 **Why does the callback answer so fast, and what if my database is slow?**
 

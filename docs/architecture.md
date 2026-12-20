@@ -60,7 +60,7 @@ For each delivery the handler:
 
 A call only moves forward: `initiated`, then `answered`, then one final state, `completed`, `failed` or `rejected`. Events can arrive in any order, so an earlier state never replaces a later one, and the first final state stays. Duration and price from a late `call.completed` still fill in.
 
-A call whose end event never arrives would hold a concurrency slot forever. A call stops counting after the tenant's `max_call_seconds` plus five minutes, and `Reconcile calls` in the console reads the tenant's recent calls from `GET /v3/voice/calls` and settles them.
+A call whose end event never arrives would hold a concurrency slot forever, so a call stops counting when nothing has been heard from it for long enough. A call that is still `initiated` stops counting after `CALL_SETUP_SECONDS` (120 by default), because an answered call reports `call.answered` within seconds. An answered call stops counting after the tenant's `max_call_seconds` plus five minutes. `Reconcile calls` in the console reads the tenant's recent calls from `GET /v3/voice/calls`, settles the calls Sent reports as ended and closes the live calls that Sent's list no longer holds. [Features](features.md#which-calls-count-as-live) has the full rule.
 
 ## The data model
 
