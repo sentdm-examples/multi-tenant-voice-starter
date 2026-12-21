@@ -62,6 +62,20 @@ Not observed:
 - A tenant that brings a number its own profile holds. The first attempt fails with `BUSINESS_022`. Retrying after the number is put on the profile was not tried.
 - Deploy: a Render deploy was never seen. `render.yaml` passes Render's schema and a test, and no Render service was created. Neither deploy button was clicked, and they only work once this code is on the default branch.
 
+## What the offline browser suite covers and what it cannot
+
+`npm run e2e` drives the offline demo in real browsers (see the README's Testing section). It makes the mock of Sent do what Sent was seen to do, and reads the result on the tenant page: a connected call with no answered signal that keeps its slot past the 60 second lag, a call that ended at Sent without its end webhook, a failing and a late call list at the limit, a call that Sent no longer lists, `Reconcile calls`, and simultaneous questions at a limit. These are the mock's behaviors, not Sent's. What each one proves is that this app handles the behavior the way [features](features.md#which-calls-count-as-live) says, and the live checks above show which of them Sent was seen to do.
+
+What the suite cannot show, and why:
+
+- Sent's own enforcement of `allowed_countries` on an agent. Sent's docs call it the countries the agent may call and do not say which party is matched on an inbound call, so the mock does not enforce it and a caller from another country reaches the mock's agent. The suite pins that gap in a test named for it. The country check this starter makes for a tenant answered by this app is tested with real outcomes, a hidden caller included.
+- How long a decision takes against real Sent. The suite proves the budgets (800 milliseconds for the read, 1.5 seconds for the decision) against a mock list that is slow, and that an over budget read is abandoned. The tenant page shows `decided in N ms` for every call this app decides, so the number against real Sent can be read after a deploy. It has not been read yet.
+- Registering a browser line and placing a call. Offline, `Register this tab` ends with `TOKEN_INVALID`. The suite answers the one request the voice client sends to `api.sent.dm` with a 401 itself, as Sent did on 2026-12-17, so nothing leaves the machine, and checks that the panel says the failure is expected offline. Notifications, the microphone, audio and a call that rings stay with a person ([manual test plan](manual-test-plan.md#part-3-what-only-a-person-can-verify)).
+- Firefox on macOS 27 does not start here (the browser exits with `Could not find profile folder`), so the Firefox results come from CI on Linux.
+- A sign in lockout and a session cannot be ended from the server. The lockout is tested on a demo of its own, because it locks every sign in of an app for five minutes.
+
+The suite found and fixed three things in the app: an address with a broken percent escape (`/api/operator/tenants/%E0%A4%A`) got a plain text 500 from Next.js and now gets a 400 from `proxy.ts`, the blue pill of a call in progress or a tenant being set up had text that was too light on its tinted background (4.17 to 1, WCAG asks 4.5 to 1, now 5.1 to 1), and `Register this tab` ended with `TOKEN_INVALID` and no sentence about why.
+
 ## What the app leaves out
 
 - No tenant portal and no tenant users. One operator password for the console, no per user accounts, no two factor sign in, no audit trail.

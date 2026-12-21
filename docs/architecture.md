@@ -62,12 +62,14 @@ A call only moves forward: `initiated`, then `answered`, then one final state, `
 
 A call whose end event never arrives would hold a concurrency slot forever, so a call stops counting when it has ended or has gone stale, and never because it looks quiet. A call counts from the moment the callback admits it until its end event arrives, until Sent's record shows it ended, or until nothing has been heard from it for the tenant's `max_call_seconds` plus five minutes. When a question would be turned away at the limit, the callback first reads the tenant's recent calls from `GET /v3/voice/calls` (one request, 800 milliseconds at most), settles the calls Sent shows as ended and decides again under the same lock. `Reconcile calls` in the console does the same read on demand. [Features](features.md#which-calls-count-as-live) has the full rule.
 
+The callback times itself. From the moment a question arrives to the moment the decision is made, including the read of Sent's calls when the question is at the limit, it measures real elapsed time and stores the milliseconds with the call (`recordDecisionMs`, the `decision_ms` column, added to an older database when it is opened). The tenant page shows it as `decided in 412 ms` on every call this app decided. Nothing else is stored or logged about it. Read against real Sent, it is the number to compare with Sent's 2.5 second wait: a decision that is far under 1.5 seconds leaves room, and one near it does not.
+
 ## The data model
 
 | Table | What it holds |
 | --- | --- |
 | `tenants` | Name, status, billing, routing, profile id, agent id, number, sealed callback secret, limits, suspended flag |
-| `calls` | One row per Sent call id: tenant, direction, mode, the other party's country and masked number, status, the decision and its reason, failure reason, duration, price |
+| `calls` | One row per Sent call id: tenant, direction, mode, the other party's country and masked number, status, the decision, its reason and how long the decision took (`decision_ms`), failure reason, duration, price |
 | `seen_events` | Event ids already applied, kept 30 days |
 | `unattributed_events` | The last 500 signed events that no tenant owns, for the operator to read |
 

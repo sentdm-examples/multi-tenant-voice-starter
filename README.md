@@ -304,7 +304,27 @@ npm test
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/platform_test npm test
 ```
 
-`npm run check` adds the typecheck for the app, the scripts and the tests, Biome, the prose check and `npm audit`. CI runs the suite on SQLite and on Postgres and also builds the app.
+`npm run check` adds the typecheck for the app, the scripts, the tests and the browser suite, Biome, the prose check and `npm audit`. CI runs the suite on SQLite and on Postgres, builds the app, and runs the browser suite in its own job.
+
+### Browser tests
+
+```bash
+npx playwright install      # once
+npm run e2e                 # builds the app, then runs every project headless
+npm run e2e:headed          # Chromium in a window, each step slowed down so you can watch
+```
+
+`e2e/` holds a Playwright suite that drives the offline demo in real browsers: Chromium, Firefox, WebKit, and a 390 by 844 phone window on Chromium. Each run starts two demos on fixed ports (3100 with the mock on 4110, and 3200 with 4210 for the sign in lockout, which locks every sign in of an app for five minutes) with empty temporary databases, and stops them afterwards. The suite blocks every request that is not for 127.0.0.1, so nothing reaches Sent. Every test makes its own tenant and deletes it.
+
+It covers the whole console and the failure paths of the call count, and asserts what the tenant page shows, not that a page loads:
+
+- Tenants, usage, limits and the reasons a call was turned away (busy, country, hidden caller, the agent's own `agent_busy`), creating a tenant through the form with every validation message, Suspend, Resume, Rotate, Test the callback, Save limits and Delete with their confirm dialogs, and a tenant created while the page is open.
+- The mock of Sent made to misbehave, read on the tenant page: a connected call with no answered signal that keeps its slot past the 60 second lag (once in real time, 65 seconds), a call that ended at Sent with no end webhook that the next question at the limit settles, a failing and a late list of calls at the limit (the second call is turned away, the first still counts, and a late read is abandoned at 800 ms), a call that Sent no longer lists closed as `lost_track` only after the lag, `Reconcile calls`, and simultaneous questions admitted exactly up to the limit from two browser contexts.
+- The callback timing: every call this app decides shows `decided in N ms` on the tenant page and in the API as `decisionMs`.
+- Sign in and out, a wrong password, the lockout, an unauthenticated browser and API request to every protected page and endpoint, forged cookies, the `Origin` and content type checks on writes, markup in names and greetings, tab order, Enter, Escape and dialog focus, console errors on every page, a layout that does not scroll sideways on the phone, and an axe scan that fails on a serious or critical violation.
+- The browser calling panel as far as it goes offline: the notes, the target hint, the line name locked while registering, the blocked notification sentence, and the expected `TOKEN_INVALID` with its explanation.
+
+CI runs every project in its own `e2e` job and keeps the report and traces of a failed run for 14 days. The suite does not replace the live checks: registering a line, audio, a ringing phone and what Sent really does are in the [manual test plan](docs/manual-test-plan.md) and [limitations](docs/limitations.md#what-the-offline-browser-suite-covers-and-what-it-cannot).
 
 The tests cover the signature check (including a published Standard Webhooks vector), `max_concurrent_calls` and `allowed_countries` decisions with a race of simultaneous calls, idempotent and out of order event handling, tenant isolation, the exact request fields sent to Sent, the limit push order, the callback and webhook over real HTTP against the mock, and the offline demo. What was run, and what was not, is in [Tested and not tested](#tested-and-not-tested), [going live](docs/going-live.md#what-was-checked) and [limitations](docs/limitations.md#what-was-checked-against-real-sent).
 

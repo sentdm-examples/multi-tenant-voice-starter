@@ -4,6 +4,10 @@ Run the ten minute offline smoke test first, then the live test with a real Sent
 
 Nothing in this plan needs a model key. This repository calls no model and holds no voice agent runtime. The agent that talks to a caller is your own program, for example [ai-voice-receptionist](https://github.com/sentdm-examples/ai-voice-receptionist), and it has its own costs.
 
+## What the browser suite already covers
+
+`npm run e2e` runs most of Part 1 in real browsers, so a person need not repeat it for every change: the tenant list and its numbers (step 3), the reasons on Lakeside Fitness and Maple Street Dental (step 4), simulated calls and their counts (step 5), Test the callback, Suspend and Resume with the number turned off at the mock (step 6), and creating and deleting a tenant through the form (step 7). It adds what a person would not check by hand: the failure paths of Sent's call list, the two simultaneous questions at a limit, sign in, lockout, authorization, XSS, the keyboard and an accessibility scan. Run Part 1 by hand once on a new machine, or when a page looks different, because a test checks text and state and a person sees the page. In Part 3, the panel's own sentence for blocked notifications (check 6) is tested in Chromium: the permission is set to denied and the page is asked to register. A real prompt in Chrome and Safari, an allowed tab that registers, and every audio check stay with a person. The list of what the suite cannot show is in [limitations](limitations.md#what-the-offline-browser-suite-covers-and-what-it-cannot).
+
 ## What you need
 
 | For | You need |
