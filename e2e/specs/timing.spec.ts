@@ -16,7 +16,7 @@ async function decidedIn(row: Locator): Promise<number> {
 }
 
 test.describe('the time of a call decision', () => {
-  test('every call the app decides shows how long it took, and a call below the limit is decided far inside the budget @smoke', async ({ page, makeTenant, call }) => {
+  test('every call the app decides shows how long it took, and a call below the limit is decided far inside the budget', async ({ page, makeTenant, call }) => {
     const tenant = await makeTenant({ tag: 'timing', maxConcurrentCalls: 3, allowedCountries: ['US'] });
     await call(tenant, { peer: '+12125550142', durationMs: 5000 });
     await call(tenant, { peer: '+442079460123', durationMs: 5000 });

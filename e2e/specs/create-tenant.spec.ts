@@ -52,7 +52,7 @@ test.describe('create a tenant through the form', () => {
     expect(posted).toBe(0);
   });
 
-  test('a valid form creates an app tenant: the number, the limits and the desk are on the tenant page @smoke', async ({ page, request }) => {
+  test('a valid form creates an app tenant: the number, the limits and the desk are on the tenant page', async ({ page, request }) => {
     const name = uniqueName('form app');
     await page.goto('/operator/tenants/new');
     await page.getByLabel('Business name').fill(`  ${name}  `);

@@ -45,8 +45,8 @@ test.describe('a connected call with no answered signal', () => {
     await expect(view.liveTile).toHaveText('1 of 1');
   });
 
-  test('a call held for 65 seconds, past the 60 second lag of Sent\'s list, still holds its slot and ends cleanly', async ({ page, makeTenant, call, browserName, isMobile }) => {
-    test.skip(browserName !== 'chromium' || isMobile, 'a real time wait, run once');
+  test('a call held for 65 seconds, past the 60 second lag of Sent\'s list, still holds its slot and ends cleanly', async ({ page, makeTenant, call, isMobile }) => {
+    test.skip(isMobile, 'a real time wait, run once');
     test.setTimeout(150_000);
     const tenant = await makeTenant({ tag: 'long call', maxConcurrentCalls: 1 });
     const view = await new TenantPage(page, tenant).open();

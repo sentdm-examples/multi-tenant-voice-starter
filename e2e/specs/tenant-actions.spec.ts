@@ -7,7 +7,7 @@ import { mockState } from '../support/mock';
 const confirmIn = (page: Page, label: string) => page.getByRole('dialog').getByRole('button', { name: label, exact: true }).click();
 
 test.describe('callback check, refresh and reconcile', () => {
-  test('Test the callback posts a signed question through Sent and says ok, and Refresh from Sent reads the number again @smoke', async ({ page, makeTenant }) => {
+  test('Test the callback posts a signed question through Sent and says ok, and Refresh from Sent reads the number again', async ({ page, makeTenant }) => {
     const tenant = await makeTenant({ tag: 'test callback' });
     await new TenantPage(page, tenant).open();
     await page.getByRole('button', { name: 'Test the callback' }).click();
@@ -35,7 +35,7 @@ test.describe('suspend and resume', () => {
   // Testing the callback of a suspended tenant is refused with a 409, which the browser logs. It is the one error this page is allowed.
   test.use({ allowedConsole: [/status of 409/] });
 
-  test('Suspend turns the number off at Sent and calls away, Resume lets them through again @smoke', async ({ page, request, makeTenant, call }) => {
+  test('Suspend turns the number off at Sent and calls away, Resume lets them through again', async ({ page, request, makeTenant, call }) => {
     const tenant = await makeTenant({ tag: 'suspend', maxConcurrentCalls: 2 });
     const view = await new TenantPage(page, tenant).open();
 

@@ -11,7 +11,7 @@ import { APP_URL, STORAGE_STATE } from '../env';
 const panel = (page: Page) => page.getByRole('region', { name: 'Call from the browser' });
 
 test.describe('the panel renders and explains itself', () => {
-  test('it shows the steps, the notification and microphone notes, and nothing can be called before registering @smoke', async ({ page, makeTenant }) => {
+  test('it shows the steps, the notification and microphone notes, and nothing can be called before registering', async ({ page, makeTenant }) => {
     const tenant = await makeTenant({ tag: 'panel' });
     await new TenantPage(page, tenant).open();
     const box = panel(page);
@@ -75,7 +75,7 @@ test.describe('the panel renders and explains itself', () => {
 });
 
 test.describe('registering against the offline demo', () => {
-  test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile, 'notification permission and the voice client are driven in Chromium');
+  test.skip(({ isMobile }) => isMobile, 'the voice client is driven once, on the desktop window');
   test.use({ allowExternal: true, allowedConsole: [/status of 401/] });
 
   test('ends with TOKEN_INVALID and says why, after one request that carries only the mock token, and the line name unlocks again', async ({ page, context, external, makeTenant }) => {
@@ -116,8 +116,7 @@ test.describe('registering against the offline demo', () => {
     expect(`${seen[0]?.body ?? ''}${seen[0]?.authorization ?? ''}`).not.toContain('mock-api-key');
   });
 
-  test('a browser that blocks notifications is told so, and nothing is sent', async ({ makeTenant, browserName }) => {
-    expect(browserName).toBe('chromium');
+  test('a browser that blocks notifications is told so, and nothing is sent', async ({ makeTenant }) => {
     // A browser of its own, so the permission can be set for its one context through the browser's own protocol, as a person does in
     // the site settings. The test asserts the state before it clicks.
     const shell = await chromium.launch({ channel: 'chromium' });

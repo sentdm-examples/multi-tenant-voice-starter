@@ -4,7 +4,7 @@ import { mockState, placeCall } from '../support/mock';
 // Calls placed through the mock, and what the tenant page shows for each: the concurrent call limit, the country list, the reasons.
 
 test.describe('an app tenant: Sent asks this app about every call', () => {
-  test('two overlapping calls: one connects, the second is turned away busy, and the slot is free again when the first ends @smoke', async ({ page, makeTenant, call }) => {
+  test('two overlapping calls: one connects, the second is turned away busy, and the slot is free again when the first ends', async ({ page, makeTenant, call }) => {
     const tenant = await makeTenant({ tag: 'overlap', maxConcurrentCalls: 1 });
     const view = await new TenantPage(page, tenant).open();
     await expect(view.liveTile).toHaveText('0 of 1');
@@ -146,7 +146,7 @@ test.describe('an agent tenant: Sent holds the limits and turns calls away itsel
 });
 
 test.describe('simultaneous questions', () => {
-  test('two simultaneous calls at a limit of one admit exactly one, sent from two browser contexts while the page shows the result @smoke', async ({ page, browser, makeTenant }) => {
+  test('two simultaneous calls at a limit of one admit exactly one, sent from two browser contexts while the page shows the result', async ({ page, browser, makeTenant }) => {
     const tenant = await makeTenant({ tag: 'race two', maxConcurrentCalls: 1 });
     const view = await new TenantPage(page, tenant).open();
     const first = await browser.newContext();

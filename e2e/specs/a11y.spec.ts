@@ -5,8 +5,6 @@ import { expect, test, TenantPage } from '../support/fixtures';
 // A light accessibility check with axe: the pages and states below must have no serious or critical violation. Moderate and minor
 // findings are listed in the test output and do not fail the run. No rule is switched off.
 
-test.skip(({ browserName }) => browserName !== 'chromium', 'axe reads the same page on every browser, so it runs on Chromium, on the desktop and the phone layout');
-
 async function check(page: Page, label: string): Promise<void> {
   // A button that fades while it is disabled has a colour part way between two, which is not what a person sees once it settles.
   await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))));

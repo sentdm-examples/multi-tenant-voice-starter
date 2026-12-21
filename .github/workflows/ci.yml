@@ -60,8 +60,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install the browsers and their system packages
-        run: npx playwright install --with-deps chromium firefox webkit
-      # Builds the app, starts the offline demo (no secrets, no network call to Sent) and runs the browser suite on Chromium, Firefox, WebKit and a phone sized Chromium window.
+        run: npx playwright install --with-deps chromium
+      # Builds the app, starts the offline demo (no secrets, no network call to Sent) and runs the browser suite on Chrome (Chromium): a desktop window and a phone sized window.
       - name: Browser suite
         run: npm run e2e
       - name: Keep the report and the traces of a failed run

@@ -6,7 +6,7 @@ import { expect, test, TenantPage } from '../support/fixtures';
 const row = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name });
 
 test.describe('dashboard', () => {
-  test('lists the demo tenants with their limits, status and 30 day usage @smoke', async ({ page }) => {
+  test('lists the demo tenants with their limits, status and 30 day usage', async ({ page }) => {
     await page.goto('/operator');
     await expect(page.getByRole('heading', { level: 1, name: 'Tenants' })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'Platform setup: 4 of 4 done' })).toBeVisible();

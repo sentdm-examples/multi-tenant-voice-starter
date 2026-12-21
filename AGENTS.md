@@ -9,7 +9,7 @@ This repository is an open source example: a multi-tenant voice platform starter
 - `npm test` runs the suite on an in-memory SQLite database. Set `TEST_DATABASE_URL` to a throwaway Postgres database to run it on Postgres too, and note that it empties the tables of that database.
 - `npm run typecheck`, `npm run lint`, `npm run lint:prose`, `npm run check` (all of them plus tests and `npm audit`).
 - `npx tsx --test tests/<file>.test.ts` runs one test file.
-- `npm run e2e` builds the app and runs the browser suite in `e2e/` (Playwright: Chromium, Firefox, WebKit and a 390 by 844 phone window on Chromium) against `npm run demo --production`. It starts two demos on ports 3100 and 4110, and 3200 and 4210, with empty temporary databases, and needs `npx playwright install` once. `npm run e2e:headed` shows Chromium in a window with each step slowed down. `npm run e2e:rerun` skips the build. `E2E_BROWSERS=chromium` limits the projects, and `npx playwright test -c e2e/playwright.config.ts <file> --project=chromium` runs one spec.
+- `npm run e2e` builds the app and runs the browser suite in `e2e/` (Playwright, Chrome only: a desktop Chromium window and a 390 by 844 Pixel 7 phone window) against `npm run demo --production`. It starts two demos on ports 3100 and 4110, and 3200 and 4210, with empty temporary databases, and needs `npx playwright install` once. `npm run e2e:headed` shows Chromium in a window with each step slowed down. `npm run e2e:rerun` skips the build. `E2E_BROWSERS=chromium` (or `phone`) limits the projects, and `npx playwright test -c e2e/playwright.config.ts <file> --project=chromium` runs one spec.
 
 ## Rules a change must keep
 
@@ -40,7 +40,7 @@ This repository is an open source example: a multi-tenant voice platform starter
 - The mock steers what Sent does: `stuck`, `loseEnd`, `unlisted`, `noAnswerSignal` and `backdateSeconds` on a call, and `POST /__mock/call-list` to make Sent's list of calls fail or answer late for one number (`e2e/support/mock.ts`). Scope a fault to the tenant's number, so tests that run side by side do not see it.
 - The sign in lockout locks every sign in of an app for five minutes, so `auth-lockout.spec.ts` has its own demo (the `auth` project). Never add a wrong password attempt to another spec.
 - The accessibility check (`a11y.spec.ts`) fails on a serious or critical axe violation. No rule is switched off. A fix goes in the CSS or the component, not in the test.
-- A new spec needs to pass on every project, or skip with a reason (`test.skip(browserName !== 'chromium', 'why')`). Tag a few fast tests `@smoke`, which `E2E_SMOKE_ONLY=1` runs alone on Firefox, WebKit and the phone.
+- Browser tests run on Chrome (Chromium) only, by the owner's decision. Firefox and Safari are not tested, so do not add projects for them. A new spec needs to pass on both projects, or skip with a reason (`test.skip(isMobile, 'why')`).
 
 ## Where things are
 

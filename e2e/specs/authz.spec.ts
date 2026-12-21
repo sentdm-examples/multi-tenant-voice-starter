@@ -11,7 +11,7 @@ test.describe('without the operator cookie', () => {
   test.use(anonymous);
 
   for (const path of ['/operator/setup', '/operator/tenants/new', '/operator/tenants/some-id']) {
-    test(`the page ${path} sends the browser to the sign in form and shows no tenant data @smoke`, async ({ page }) => {
+    test(`the page ${path} sends the browser to the sign in form and shows no tenant data`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(/\/operator$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
@@ -52,8 +52,8 @@ const PROTECTED: [string, string][] = [
 test.describe('the API without the operator cookie', () => {
   test.use(anonymous);
 
-  test('every protected endpoint answers 401 with a JSON error and no data', async ({ request, browserName, isMobile }) => {
-    test.skip(browserName !== 'chromium' || isMobile, 'an API check that does not depend on the browser, run once');
+  test('every protected endpoint answers 401 with a JSON error and no data', async ({ request, isMobile }) => {
+    test.skip(isMobile, 'an API check that does not depend on the browser, run once');
     for (const [method, path] of PROTECTED) {
       const response = await request.fetch(path, { method, data: method === 'GET' ? undefined : {} });
       expect(response.status(), `${method} ${path}`).toBe(401);
@@ -72,8 +72,8 @@ test.describe('the API without the operator cookie', () => {
     expect((await request.get('/api/nothing-here')).status()).toBe(404);
   });
 
-  test('a forged, empty or expired cookie is no better than none', async ({ request, browserName, isMobile }) => {
-    test.skip(browserName !== 'chromium' || isMobile, 'an API check that does not depend on the browser, run once');
+  test('a forged, empty or expired cookie is no better than none', async ({ request, isMobile }) => {
+    test.skip(isMobile, 'an API check that does not depend on the browser, run once');
     const cookies = [
       'operator_session=',
       'operator_session=garbage',
@@ -92,8 +92,8 @@ test.describe('the API without the operator cookie', () => {
     expect(page.headers().location).toContain('/operator');
   });
 
-  test('the voice callback and the webhook refuse an unsigned request without saying which numbers exist', async ({ request, browserName, isMobile }) => {
-    test.skip(browserName !== 'chromium' || isMobile, 'an API check that does not depend on the browser, run once');
+  test('the voice callback and the webhook refuse an unsigned request without saying which numbers exist', async ({ request, isMobile }) => {
+    test.skip(isMobile, 'an API check that does not depend on the browser, run once');
     const question = { type: 'call.request', version: '1', callId: 'call_1', number: '+12125550100', direction: 'inbound' };
     const unsigned = await request.post('/voice/callback', { data: question });
     const forged = await request.post('/voice/callback', {
@@ -133,8 +133,8 @@ test.describe('writes with the operator cookie', () => {
 
   const post = (request: APIRequestContext, path: string, headers: Record<string, string>, method = 'POST'): Promise<APIResponse> => request.fetch(path, { method, data: {}, headers });
 
-  test('a write that names another site as its origin is refused and changes nothing, one from this site goes through', async ({ request, browserName, isMobile }) => {
-    test.skip(browserName !== 'chromium' || isMobile, 'an API check that does not depend on the browser, run once');
+  test('a write that names another site as its origin is refused and changes nothing, one from this site goes through', async ({ request, isMobile }) => {
+    test.skip(isMobile, 'an API check that does not depend on the browser, run once');
     const tenant = await createTenant(request, { tag: 'csrf' });
     try {
       const path = `/api/operator/tenants/${tenant.id}`;
@@ -160,8 +160,8 @@ test.describe('writes with the operator cookie', () => {
     }
   });
 
-  test('a write must be application/json, so a plain form post from another site cannot reach it', async ({ request, browserName, isMobile }) => {
-    test.skip(browserName !== 'chromium' || isMobile, 'an API check that does not depend on the browser, run once');
+  test('a write must be application/json, so a plain form post from another site cannot reach it', async ({ request, isMobile }) => {
+    test.skip(isMobile, 'an API check that does not depend on the browser, run once');
     for (const contentType of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x']) {
       const response = await request.fetch('/api/operator/tenants', { method: 'POST', data: 'name=x', headers: { 'content-type': contentType } });
       expect(response.status(), contentType).toBe(415);
@@ -170,8 +170,8 @@ test.describe('writes with the operator cookie', () => {
     expect(noType.status()).toBe(415);
   });
 
-  test('bad input is a 4xx with a reason, never a 500', async ({ request, browserName, isMobile }) => {
-    test.skip(browserName !== 'chromium' || isMobile, 'an API check that does not depend on the browser, run once');
+  test('bad input is a 4xx with a reason, never a 500', async ({ request, isMobile }) => {
+    test.skip(isMobile, 'an API check that does not depend on the browser, run once');
     const broken = await request.fetch('/api/operator/tenants', { method: 'POST', data: '{not json', headers: { 'content-type': 'application/json' } });
     expect(broken.status()).toBe(400);
     for (const body of [{}, { name: 'x' }, { name: 'Ok Name', routing: 'nope' }, { name: 'Ok Name', routing: 'callback' }, { name: 'Ok Name', routing: 'agent', maxConcurrentCalls: 999 }, { name: 'Ok Name', routing: 'agent', allowedCountries: ['USA'] }, { name: 'y'.repeat(300), routing: 'agent' }]) {
@@ -187,8 +187,8 @@ test.describe('writes with the operator cookie', () => {
     expect((await request.post('/api/operator/tenants', { data: 'x'.repeat(200_000), headers: { 'content-type': 'application/json' } })).status()).toBe(413);
   });
 
-  test('the voice token route mints for a known line only and never returns the key', async ({ request, browserName, isMobile }) => {
-    test.skip(browserName !== 'chromium' || isMobile, 'an API check that does not depend on the browser, run once');
+  test('the voice token route mints for a known line only and never returns the key', async ({ request, isMobile }) => {
+    test.skip(isMobile, 'an API check that does not depend on the browser, run once');
     const tenant = await createTenant(request, { tag: 'token' });
     try {
       const path = `/api/operator/tenants/${tenant.id}/voice-token`;

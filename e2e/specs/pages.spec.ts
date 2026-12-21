@@ -7,7 +7,7 @@ import { expect, test, TenantPage } from '../support/fixtures';
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
 test.describe('pages', () => {
-  test('the operator pages and a tenant page load cleanly and fit the window @smoke', async ({ page, makeTenant, call }) => {
+  test('the operator pages and a tenant page load cleanly and fit the window', async ({ page, makeTenant, call }) => {
     const tenant = await makeTenant({ tag: 'pages', maxConcurrentCalls: 1 });
     await call(tenant, { durationMs: 15_000 });
     await call(tenant, { peer: '+12125550143' });
