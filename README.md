@@ -2,10 +2,6 @@
   <img src="docs/banner.svg" alt="Multi-tenant voice starter: one number, voice agent and set of call limits for each customer on Sent" width="100%">
 </p>
 
-<p align="center">
-  <img src="docs/demo.gif" alt="A 30 second recording of the offline demo: the operator signs in, creates a tenant, one simulated call is admitted, a second call at the limit is turned away with its reason, then the tenant is suspended and resumed and its secret rotated" width="800">
-</p>
-
 # Multi-tenant Voice Starter
 
 **An open source example of a multi-tenant voice platform for SaaS and agency builders, on [Sent](https://sent.dm), in TypeScript and Next.js.** Each customer (tenant) gets its own Sent sender profile, its own voice agent (or your own callback code) bound to its own phone number with `agent_id`, and its own call limits: `max_concurrent_calls`, `allowed_countries` and `max_call_seconds`. A signed voice callback and idempotent call webhooks enforce the limits and keep each customer's live call count true. An operator console onboards customers and shows their calls and the calls turned away. It runs offline with `npm run demo`, on Postgres or SQLite, and on Vercel.
@@ -27,6 +23,10 @@ cd multi-tenant-voice-starter && npm install && npm run demo
 ```
 
 The demo starts an offline stand in for Sent, creates three fictional tenants and decides nine simulated calls, then prints the operator console address and password. [Tested](#tested) says what was run against real Sent and what only a person with a phone can check, and the [manual test plan](docs/manual-test-plan.md) is the list to run before you trust it.
+
+<p align="center">
+  <img src="docs/demo.gif" alt="A 30 second recording of the offline demo: the operator signs in, creates a tenant, one simulated call is admitted, a second call at the limit is turned away with its reason, then the tenant is suspended and resumed and its secret rotated" width="800">
+</p>
 
 **Who it is for.** You are building a product that runs phone calls or voice agents for many small businesses, such as an AI receptionist per dental practice, a call line per gym, or a voice agent per agency client, and each customer needs its own number, its own concurrent call limit, its own country list and its own call history. If you have built this with Twilio subaccounts, Vapi, Retell or Telnyx, [compare](docs/compare.md) lists what each platform documents for per customer limits, with sources and dates. This example is the voice sibling of [multi-tenant-messaging-starter](https://github.com/sentdm-examples/multi-tenant-messaging-starter), which does the same for texts. It has no voice agent runtime and no customer portal; [limitations](docs/limitations.md) says what was and was not run against real Sent.
 
@@ -103,8 +103,9 @@ npm run setup:webhook -- https://your-public-url --write-env
 
 ## Tested
 
-- Unit tests: 513, of which 510 pass and 3 skip on SQLite, and all 513 pass on Postgres 17 in CI. Lint, the prose lint, the typecheck and `npm audit` run on every push.
-- Browser suite: 169 Playwright tests pass in Chrome against the offline demo (17 skipped, 2.9 minutes). Firefox and Safari are not tested.
+- Unit tests: 516, of which 513 pass and 3 skip on SQLite, and all 516 pass on Postgres 17 in CI. Lint, the prose lint, the typecheck and `npm audit` run on every push.
+- Browser suite: 173 Playwright tests pass in Chrome against the offline demo (17 skipped, 3.1 minutes), including an automated axe scan of every main page at desktop and phone width and an ARIA snapshot of the tenant page. That is not a screen reader session.
+- Other engines: a 9 test smoke subset passes in CI on Firefox, WebKit and WebKit with an iPhone 13 profile (job `e2e (firefox and webkit smoke)`). WebKit with an iPhone viewport approximates Safari on iOS and is not a real iPhone.
 - Real Sent, 2026-12-15 and 2026-12-16, scripted with headless Chrome: tenant lifecycle, signed callback and webhook, browser calls turned away by country and by limit.
 - Real Sent, 2026-12-20, with the owner: two Chrome windows heard both voices (speech played by fake microphones) and two real phone calls were answered. The stuck call rule was verified live that day.
 - Real Sent, 2026-12-21: decisions at the limit took 561, 590 and 546 ms, and an admitted call 110 ms.
@@ -298,10 +299,11 @@ npm run check               # typecheck, lint, prose lint, tests, npm audit
 npx playwright install      # once
 npm run e2e                 # builds the app, then runs the Chrome suite headless
 npm run e2e:headed          # Chromium in a window, each step slowed down so you can watch
+npm run e2e:engines         # the smoke subset on Firefox, WebKit and an iPhone 13 profile
 npm run demo:gif            # records docs/demo.gif from the offline demo (needs ffmpeg)
 ```
 
-`npm test` never calls the Sent API: it uses a fake Sent client and the offline mock over real HTTP. Set `TEST_DATABASE_URL` to run it against Postgres. The browser suite in `e2e/` drives the offline demo in Chrome only, in a desktop window and a 390 by 844 phone window. How each part works, and what it covers, is in [docs/testing-record.md](docs/testing-record.md#how-the-test-commands-work).
+`npm test` never calls the Sent API: it uses a fake Sent client and the offline mock over real HTTP. Set `TEST_DATABASE_URL` to run it against Postgres. The browser suite in `e2e/` drives the offline demo in Chrome, in a desktop window and a 390 by 844 phone window. `npm run e2e:engines` runs the smoke subset on Firefox and WebKit (`npx playwright install firefox webkit` once). How each part works, and what it covers, is in [docs/testing-record.md](docs/testing-record.md#how-the-test-commands-work).
 
 ## Security
 
@@ -343,7 +345,7 @@ More answers are in the [FAQ](docs/faq.md): choosing a platform, white label use
 
 ## Limitations
 
-- Not tested: a call coming in from a real phone in another country, what a turned away caller hears on a phone, the Render and Vercel buttons, a screen reader, iOS Safari, Firefox, a real microphone in a browser window, and a cold start together with the call list read.
+- Not tested: a call coming in from a real phone in another country, what a turned away caller hears on a phone, the Render and Vercel buttons, a real screen reader (VoiceOver or NVDA), a real iPhone, a real microphone in a browser window, and a cold start together with the call list read.
 - A lost end webhook, a failed call list read and a call Sent no longer lists are tested against the mock and in CI, not against real Sent.
 - Sent's docs do not say which party `allowed_countries` matches on an inbound call. This app matches the caller, and the mock does not enforce it for agents.
 - Operator console and JSON API only: no tenant portal, one shared operator password and no audit trail.
