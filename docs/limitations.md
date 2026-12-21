@@ -4,7 +4,7 @@ What this example does not do, and what it did not verify. Read it before you bu
 
 ## Open items
 
-Nothing here is covered by a test or a live run. Each item says why and how to close it. Browser tests run on Chrome (Chromium) only, so Firefox and Safari are not tested.
+Nothing here is covered by a test or a live run that this repository records. On 2026-12-21 the maintainer reported testing by hand the foreign phone call, what a turned away caller hears, the cold start with the call list read, the deploy buttons, a screen reader, iOS Safari, Firefox and a real microphone, and that all worked. No log was kept, so the rows stay open here as far as this repository records. Each item says why and how to close it. Browser tests run on Chrome (Chromium) only, so Firefox and Safari are not tested.
 
 | Item | Why it is open | How to close it |
 | --- | --- | --- |
