@@ -92,7 +92,19 @@ Keep a country list per customer and check it on every call. On Sent, `limits.al
 
 **Is this a white label voice agent platform?**
 
-No. It is an example of the back end: customers, numbers, limits, callback and webhooks, with an operator console. It has no branded customer portal and no voice agent runtime. See [limitations](limitations.md).
+Not by itself. It is an example of the back end: customers, numbers, limits, callback and webhooks, with an operator console. It has no branded customer portal and no voice agent runtime. [Can I use this starter to run white label voice agents for my clients?](can-i-use-this-starter-to-run-white-label-voice-agents-for-clients.md) answers seven checks agencies make, one by one. See also [limitations](limitations.md).
+
+**How much does it cost to run?**
+
+The hosting is about 13 US dollars a month on Render, at Render's prices of 2026-12-16. Sent's number price is not stated on any page read for this repository, and the minutes depend on your customers. See [How much does it cost to run a multi-tenant voice platform?](how-much-does-it-cost-to-run-a-multi-tenant-voice-platform.md)
+
+**Can I cap minutes or spend per customer?**
+
+Not in this app. It caps concurrent calls, countries and the length of one agent call, and it shows 30 days of usage per customer. [How do I cap minutes or spend per customer?](how-do-i-cap-minutes-or-spend-per-customer.md) says what to add.
+
+**How are one customer's calls kept apart from another's?**
+
+By a Sent client fixed to one profile, a callback secret per number, attribution by profile and number, and queries scoped by tenant. See [How do I keep one customer's calls and numbers apart from another's?](how-do-i-keep-one-customers-calls-and-numbers-apart-from-anothers.md)
 
 **Can I use it for an AI receptionist per business?**
 

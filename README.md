@@ -32,6 +32,8 @@ The demo starts an offline stand in for Sent, creates three fictional tenants an
 
 Looking for: a multi-tenant voice agent platform starter, one phone number and agent per customer, per customer concurrent call limits, per tenant country restrictions, a Sent voice callback handler with signature verification, idempotent call webhooks. Start with [How do I give each customer their own voice agent and phone number?](docs/how-do-i-give-each-customer-their-own-voice-agent-and-number.md), [How do I limit concurrent calls per customer?](docs/how-do-i-limit-concurrent-calls-per-customer.md) and [How do I restrict calling countries per tenant?](docs/how-do-i-restrict-calling-countries-per-tenant.md) Then [How do I verify a signed voice callback in Node?](docs/how-do-i-verify-a-signed-voice-callback-in-node.md), [How do I handle duplicate call webhooks?](docs/how-do-i-handle-duplicate-call-webhooks.md) and [How do I place a call from the browser as a customer's number?](docs/how-do-i-place-a-call-from-the-browser-as-a-customers-number.md)
 
+Also: [How much does it cost to run a multi-tenant voice platform?](docs/how-much-does-it-cost-to-run-a-multi-tenant-voice-platform.md), [How do I cap minutes or spend per customer?](docs/how-do-i-cap-minutes-or-spend-per-customer.md), [How do I keep one customer's calls and numbers apart from another's?](docs/how-do-i-keep-one-customers-calls-and-numbers-apart-from-anothers.md) and [Can I use this starter to run white label voice agents for my clients?](docs/can-i-use-this-starter-to-run-white-label-voice-agents-for-clients.md) For a one page summary, see [at a glance](docs/at-a-glance.md).
+
 Key Sent integration files:
 
 - [`src/sent.ts`](src/sent.ts) is the only code that calls the Sent SDK. `OrganizationApi` creates and deletes sender profiles and registers the call webhook. `ProfileApi` creates agents, turns calls on for numbers and reads calls, and always sets `x-profile-id`.
@@ -337,7 +339,7 @@ The limits live on the agent, so a shared agent would share them. Sent caps the 
 
 No. It creates the agent record and binds the number. The program that talks to the caller connects to Sent as described in [Connect a voice agent](https://docs.sent.dm/start/guides/voice-agent-connect). The [ai-voice-receptionist](https://github.com/sentdm-examples/ai-voice-receptionist) example is one.
 
-More answers are in the [FAQ](docs/faq.md): choosing a platform, signature verification in Node, duplicate and out of order webhooks, why the callback must answer in 2.5 seconds, what happens to a turned away caller, and what to test by hand.
+More answers are in the [FAQ](docs/faq.md): choosing a platform, white label use, cost, signature verification in Node, duplicate and out of order webhooks, why the callback must answer in 2.5 seconds, what happens to a turned away caller, and what to test by hand. [Which of Twilio subaccounts, Vapi, Retell, Telnyx or Sent gives each customer its own number and call limits?](docs/compare.md) is the comparison page.
 
 ## Limitations
 
