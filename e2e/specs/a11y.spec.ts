@@ -2,8 +2,11 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test, TenantPage } from '../support/fixtures';
 
-// A light accessibility check with axe: the pages and states below must have no serious or critical violation. Moderate and minor
-// findings are listed in the test output and do not fail the run. No rule is switched off.
+// An automated accessibility scan with axe (WCAG 2.0 and 2.1, levels A and AA) of every main page of the console, in the desktop and the
+// phone window: the pages and states below must have no serious or critical violation. Moderate and minor findings are listed in the
+// test output and do not fail the run. No rule is switched off. The ARIA snapshot test at the end checks the accessible names and the
+// live call state of the tenant page. This is not a screen reader session: it finds rule violations and wrong or missing names, and
+// it cannot say how a page sounds or whether the reading order makes sense to a person using VoiceOver or NVDA.
 
 async function check(page: Page, label: string): Promise<void> {
   // A button that fades while it is disabled has a colour part way between two, which is not what a person sees once it settles.
@@ -85,5 +88,69 @@ test.describe('accessibility', () => {
     await page.getByLabel('Who to call').selectOption('phone');
     await expect(page.getByLabel('Phone number')).toBeVisible();
     await check(page, 'agent tenant page');
+  });
+
+  test('the browser call panel, for each target', async ({ page, makeTenant }) => {
+    const tenant = await makeTenant({ tag: 'a11y panel' });
+    await new TenantPage(page, tenant).open();
+    await check(page, 'browser call panel, partner line');
+    await page.getByLabel('Name of this tab').selectOption({ label: 'Browser line B' });
+    await check(page, 'browser call panel, line B');
+    await page.getByLabel('Who to call').selectOption('phone');
+    await expect(page.getByLabel('Phone number')).toBeVisible();
+    await check(page, 'browser call panel, phone target');
+    await page.getByLabel('Who to call').selectOption('own');
+    await check(page, 'browser call panel, own number');
+  });
+
+  test('the tenant page ARIA snapshot holds the accessible names and the live call state', async ({ page, makeTenant, call }) => {
+    const tenant = await makeTenant({ tag: 'aria', maxConcurrentCalls: 1 });
+    await call(tenant, { durationMs: 20_000 });
+    await call(tenant, { peer: '+12125550143' });
+    const view = await new TenantPage(page, tenant).open();
+    await expect(view.callTable).toHaveCount(2);
+    // A template matches when the page holds these nodes in this order, so text that changes from run to run (dates, ids) is left out.
+    await expect(page.locator('body')).toMatchAriaSnapshot(`
+      - link "Skip to content"
+      - banner:
+        - link "Northwind Voice"
+        - link "Tenants"
+        - link "Setup"
+        - button "Sign out"
+      - main:
+        - heading "${tenant.name}" [level=1]
+        - region "Actions":
+          - heading "Actions" [level=2]
+          - button "Refresh from Sent"
+          - button "Reconcile calls"
+          - button "Test the callback"
+          - button "Rotate callback secret"
+          - button "Suspend"
+          - button "Delete"
+        - region "Call from the browser":
+          - combobox "Name of this tab"
+          - button "Register this tab"
+          - combobox "Who to call"
+          - button "Call" [disabled]
+          - button "Hang up" [disabled]
+        - region "Limits":
+          - term: Live calls
+          - definition: 1 of 1
+          - textbox "Max concurrent calls": "1"
+          - textbox "Allowed countries": US
+          - textbox "Max call length in seconds": "3600"
+          - button "Save limits"
+        - region "Usage, last 30 days":
+          - term: Turned away at a limit
+          - definition: "1"
+        - region "Recent 2 calls":
+          - region "Recent calls":
+            - table:
+              - rowgroup:
+                - row "Started Other party Answered by Status Length Reason"
+              - rowgroup:
+                - row /Turned away at the concurrent call limit/
+                - row /In progress .* Counts against the limit/
+    `);
   });
 });

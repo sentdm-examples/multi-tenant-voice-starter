@@ -8,19 +8,25 @@ import { APP_PORT, APP_URL, AUTH_APP_PORT, AUTH_APP_URL, AUTH_MOCK_PORT, MOCK_PO
 //   npm run e2e          the desktop and the phone project, headless
 //   npm run e2e:headed   Chromium in a window, slowed down so a person can watch each step
 //
-// E2E_BROWSERS=chromium (or phone) limits the projects. Chrome is the only browser tested, by the owner's decision: Firefox and Safari are not.
+// E2E_BROWSERS=chromium (or phone) limits the projects. The full suite runs on Chrome (Chromium) only. Firefox, WebKit and WebKit with an
+// iPhone 13 profile run the short specs/engines-smoke.spec.ts in their own CI job (E2E_BROWSERS=firefox,webkit,iphone). WebKit with an
+// iPhone viewport approximates Safari on iOS and is not a real iPhone.
 
 const headed = process.argv.includes('--headed');
 const slowMo = Number(process.env.E2E_SLOW ?? (headed ? 350 : 0));
 const only = (process.env.E2E_BROWSERS ?? '').split(',').filter(Boolean);
 const desktop = { viewport: { width: 1280, height: 800 }, launchOptions: { slowMo } };
-const shared = { testDir: './specs', testIgnore: /auth-lockout\.spec\.ts/, dependencies: ['setup'], use: { storageState: STORAGE_STATE } };
+const shared = { testDir: './specs', testIgnore: /auth-lockout\.spec\.ts|engines-smoke\.spec\.ts/, dependencies: ['setup'], use: { storageState: STORAGE_STATE } };
 
 const projects = [
   // channel chromium is the full browser in its new headless mode. The default headless shell reports every notification permission as denied.
   { name: 'chromium', ...shared, use: { ...devices['Desktop Chrome'], ...desktop, channel: 'chromium' as const, storageState: STORAGE_STATE } },
   // A phone sized window on Chromium: 390 by 844, with touch.
   { name: 'phone', ...shared, use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, channel: 'chromium' as const, storageState: STORAGE_STATE } },
+  // The smoke subset, on the other engines. Each project holds only that file, and no project retries.
+  { name: 'firefox', testDir: './specs', testMatch: /engines-smoke\.spec\.ts/, retries: 0, dependencies: ['setup'], use: { ...devices['Desktop Firefox'], ...desktop, storageState: STORAGE_STATE } },
+  { name: 'webkit', testDir: './specs', testMatch: /engines-smoke\.spec\.ts/, retries: 0, dependencies: ['setup'], use: { ...devices['Desktop Safari'], ...desktop, storageState: STORAGE_STATE } },
+  { name: 'iphone', testDir: './specs', testMatch: /engines-smoke\.spec\.ts/, retries: 0, dependencies: ['setup'], use: { ...devices['iPhone 13'], storageState: STORAGE_STATE } },
 ].filter((project) => only.length === 0 || only.includes(project.name));
 
 const demo = (app: number, mock: number) => ({

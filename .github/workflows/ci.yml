@@ -73,3 +73,36 @@ jobs:
             e2e/report
             e2e/test-results
           retention-days: 14
+
+  # Firefox and WebKit run a short smoke subset (e2e/specs/engines-smoke.spec.ts): sign in, create a tenant, a call admitted and a second one
+  # turned away, suspend and resume. WebKit also runs with the iPhone 13 profile, which approximates Safari on iOS and is not a real iPhone.
+  # No retries: a failure fails the job. Chromium is installed too because the sign in step that stores the session cookie runs in it.
+  e2e-engines:
+    name: e2e (firefox and webkit smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Cache the Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-engines-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install the browsers and their system packages
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Smoke subset on Firefox, WebKit and WebKit with an iPhone 13 profile
+        run: npm run e2e:engines
+      - name: Keep the report and the traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-engines-report
+          path: |
+            e2e/report
+            e2e/test-results
+          retention-days: 14
