@@ -19,6 +19,7 @@
     "e2e:rerun": "playwright test -c e2e/playwright.config.ts",
     "e2e:report": "playwright show-report e2e/report",
     "demo": "tsx scripts/demo.ts",
+    "demo:gif": "npm run build && tsx e2e/record-demo.ts",
     "demo:production": "npm run build && tsx scripts/demo.ts --production",
     "init": "tsx scripts/init-env.ts",
     "setup:webhook": "tsx --env-file=.env scripts/setup.ts webhook",

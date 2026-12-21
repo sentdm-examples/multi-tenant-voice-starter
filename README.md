@@ -2,6 +2,10 @@
   <img src="docs/banner.svg" alt="Multi-tenant voice starter: one number, voice agent and set of call limits for each customer on Sent" width="100%">
 </p>
 
+<p align="center">
+  <img src="docs/demo.gif" alt="A 30 second recording of the offline demo: the operator signs in, creates a tenant, one simulated call is admitted, a second call at the limit is turned away with its reason, then the tenant is suspended and resumed and its secret rotated" width="800">
+</p>
+
 # Multi-tenant Voice Starter
 
 **An open source example of a multi-tenant voice platform for SaaS and agency builders, on [Sent](https://sent.dm), in TypeScript and Next.js.** Each customer (tenant) gets its own Sent sender profile, its own voice agent (or your own callback code) bound to its own phone number with `agent_id`, and its own call limits: `max_concurrent_calls`, `allowed_countries` and `max_call_seconds`. A signed voice callback and idempotent call webhooks enforce the limits and keep each customer's live call count true. An operator console onboards customers and shows their calls and the calls turned away. It runs offline with `npm run demo`, on Postgres or SQLite, and on Vercel.
@@ -111,7 +115,7 @@ npm run setup:webhook -- https://your-public-url --write-env
 | A person hears speech in a call | Verified by a person on 2026-12-20, with a fake microphone: in a real call through real Sent on the Vercel demo, between line A and line B in two Chrome windows, the person heard both synthesized voices in both directions, and the call completed with a price. What was heard is speech played into the call by a fake microphone, not a human voice into a real microphone | 2026-12-20, [Calling from the browser](docs/browser-calling.md#what-a-person-heard) |
 | Phone calls from the browser panel | Verified by a person on 2026-12-20 on the Vercel demo: two real phone calls rung from the panel were answered. One went to the person's own phone, with speech level audio coming back. The other went to the tenant's own number, came back into it through the phone network, and the app forwarded it to the front desk phone, which the person answered. Sent's records show `completed` calls with prices (observed amounts: 0.0492, 0.012 and 0.0672, about 0.13 in all). The caller seen on the inbound leg was the tenant's own US number | 2026-12-20, [Calling from the browser](docs/browser-calling.md#two-real-phone-calls-from-the-panel) |
 | A real microphone, a call from a separate handset, Sent's `allowed_countries` on a caller from another country, what a turned away caller hears, what a number costs | Not verified | [manual test plan](docs/manual-test-plan.md) |
-| Hand test by the maintainer | Tested by hand by the maintainer, on 2026-12-21 (reported, no log kept): a call from a foreign phone with `allowed_countries`, what a turned away caller hears, a cold start with the call list read, the Vercel and Render deploy buttons, a screen reader, iOS Safari, Firefox and a real microphone. All worked. Reported by the maintainer, not recorded in this repo: no dates of individual steps, results or numbers were kept | 2026-12-21, statement of the maintainer |
+| Browser walkthroughs a person would do by hand | Run with Playwright in Chrome, not by a person: against the offline demo (the suite above, headless in CI, in a visible slowed window with `npm run e2e:headed`) and, where recorded, against real Sent (2026-12-15 and 2026-12-16 scripted, 2026-12-20 two visible Chrome windows driven by a script while the owner listened and answered two phone calls). Country rule on real Sent: a browser call dialing a number outside the tenant's countries was rejected by the callback and recorded by Sent as `FAILED` with `rejected`, with the reason shown in the console | The dated rows above and [limitations](docs/limitations.md#open-items) |
 | Voice agent runtime, model calls | Not part of this repository, and no model was called | [limitations](docs/limitations.md#what-the-app-leaves-out) |
 
 What each row relies on is in [limitations](docs/limitations.md) and [going live](docs/going-live.md#what-was-checked). What is still open, and how to close each item, is in [open items](docs/limitations.md#open-items). The long form record of the live sessions, with dates, is in [notes from the pull request](docs/pr-notes.md).
@@ -314,6 +318,7 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/platform_test np
 npx playwright install      # once
 npm run e2e                 # builds the app, then runs every project headless
 npm run e2e:headed          # Chromium in a window, each step slowed down so you can watch
+npm run demo:gif            # records docs/demo.gif from the offline demo (needs ffmpeg)
 ```
 
 `e2e/` holds a Playwright suite that drives the offline demo in Chrome (Chromium): a desktop window and a 390 by 844 phone window (Pixel 7 emulation). Browser tests run on Chrome only, by the owner's decision. Firefox and Safari are not tested. Each run starts two demos on fixed ports (3100 with the mock on 4110, and 3200 with 4210 for the sign in lockout, which locks every sign in of an app for five minutes) with empty temporary databases, and stops them afterwards. The suite blocks every request that is not for 127.0.0.1, so nothing reaches Sent. Every test makes its own tenant and deletes it.
