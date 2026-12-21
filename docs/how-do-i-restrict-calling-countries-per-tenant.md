@@ -58,6 +58,6 @@ Send an empty list to allow every country. The app writes the list to the agent 
 
 On 2026-12-15 a real agent stored `limits.allowed_countries` as sent, cleared it with `null`, and refused an empty list with `400` ("Name at least one country, or leave the field out to allow every country."). That is why the app sends `null` for "every country" and never an empty list.
 
-The country rule in the callback has not run against a real call, and what real Sent does with an inbound call from a country outside an agent's list is unobserved: no real call could be placed. The mock does not enforce an agent's `allowed_countries` either.
+The country rule in the callback has run against real Sent: on 2026-12-16 a browser call to a number outside the tenant's countries (`+442079460123` from a tenant that allows US and IN) was answered `reject` by the callback, Sent recorded the call as `FAILED` with `failure_reason` `rejected`, and the console showed the country reason ([Calling from the browser](browser-calling.md#what-was-observed)). Not run: a call coming in from a real phone in another country, Sent's own `allowed_countries` check on such a call, and what a turned away phone caller hears. The mock does not enforce an agent's `allowed_countries` either.
 
 See also [How do I limit concurrent calls per customer?](how-do-i-limit-concurrent-calls-per-customer.md).
