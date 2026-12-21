@@ -142,7 +142,7 @@ test.describe('limits', () => {
     await page.getByLabel('Allowed countries').fill('');
     await page.getByRole('button', { name: 'Save limits' }).click();
     await expect(page.locator('.stat', { hasText: 'Allowed countries' })).toContainText('Every country');
-    expect((await call(tenant, { peer: '+33142685300', durationMs: 1500 })).outcome).toBe('connected');
+    expect((await call(tenant, { peer: '+33199001234', durationMs: 1500 })).outcome).toBe('connected');
   });
 });
 

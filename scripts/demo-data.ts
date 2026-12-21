@@ -69,6 +69,6 @@ export const DEMO_CALLS: readonly DemoCall[] = [
   { tenant: 'Lakeside Fitness', label: 'second caller at the limit of 1', peer: '+13125550143', durationMs: 18_000 },
   { tenant: 'Lakeside Fitness', label: 'caller in London, not in the list', peer: '+442079460123', durationMs: 18_000 },
   { tenant: 'Harbor Realty', label: 'buyer in London', peer: '+442079460123', durationMs: 12_000, duplicate: true },
-  { tenant: 'Harbor Realty', label: 'caller in Paris, not in the list', peer: '+33142685300', durationMs: 12_000 },
+  { tenant: 'Harbor Realty', label: 'caller in Paris, not in the list', peer: '+33199001234', durationMs: 12_000 },
   { tenant: 'Harbor Realty', label: 'caller who hides the number', peer: null, durationMs: 12_000 },
 ];

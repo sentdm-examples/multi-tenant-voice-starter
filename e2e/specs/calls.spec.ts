@@ -40,7 +40,7 @@ test.describe('an app tenant: Sent asks this app about every call', () => {
     expect(await call(tenant, { peer: '+442079460123', durationMs: 5000 })).toMatchObject({ outcome: 'rejected', reason: 'declined', peerCountry: 'GB' });
     expect(await call(tenant, { peer: null, durationMs: 5000 })).toMatchObject({ outcome: 'rejected', reason: 'declined', peerCountry: null });
     // A number that has no country in the list is declined too.
-    expect(await call(tenant, { peer: '+33142685300', durationMs: 5000 })).toMatchObject({ outcome: 'rejected', reason: 'declined', peerCountry: 'FR' });
+    expect(await call(tenant, { peer: '+33199001234', durationMs: 5000 })).toMatchObject({ outcome: 'rejected', reason: 'declined', peerCountry: 'FR' });
 
     const declined = view.rows("the other party's country is not in the allowed list");
     await expect(declined).toHaveCount(3, { timeout: 10_000 });
