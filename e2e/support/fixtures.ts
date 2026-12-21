@@ -46,6 +46,8 @@ export const test = base.extend<Fixtures & Options>({
       page.on('console', (message) => {
         if (message.type() !== 'error' && message.type() !== 'warning') return;
         const text = message.text();
+        // Firefox warns when a page is left while its scripts still load, as after a redirect or a click on a link. It is not a fault of the page.
+        if (message.type() === 'warning' && /Loading failed for the <script>/.test(text)) return;
         if (!allowedConsole.some((pattern) => pattern.test(text))) problems.push(`${message.type()}: ${text}`);
       });
       page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));

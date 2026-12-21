@@ -19,7 +19,8 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
 
 export function RollButton({ text, className = '', type = 'button', ...rest }: ButtonProps) {
   return (
-    <button {...rest} type={type} className={`btn ${className}`.trim()} aria-label={text}>
+    <button {...rest} type={type} className={`btn ${className}`.trim()}>
+      <span className="sr-only">{text}</span>
       <Roll text={text} />
     </button>
   );
@@ -29,7 +30,8 @@ type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'children'> & { t
 
 export function RollLink({ text, href, className = '', ...rest }: LinkProps) {
   return (
-    <a {...rest} href={href} className={`btn ${className}`.trim()} aria-label={text}>
+    <a {...rest} href={href} className={`btn ${className}`.trim()}>
+      <span className="sr-only">{text}</span>
       <Roll text={text} />
     </a>
   );

@@ -179,7 +179,7 @@ export function TenantDetailView({ id }: { id: string }) {
             <span>Calls appear here when Sent asks this app about one, or sends its call webhooks.</span>
           </div>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-label="Recent calls" tabIndex={0}>
             <table className="table">
               <thead>
                 <tr>

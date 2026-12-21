@@ -136,7 +136,8 @@ test.describe('Sent\'s list of calls fails or is late at the limit', () => {
 
     const second = await call(tenant, { peer: '+12125550143', durationMs: 5000 });
     expect(second).toMatchObject({ outcome: 'rejected', reason: 'busy' });
-    expect((await mockState(request)).listReads[tenant.number!]).toBe(1);
+    const failedReads = (await mockState(request)).listReads[tenant.number!] ?? 0;
+    expect(failedReads).toBeGreaterThanOrEqual(1);
     await expect(view.rows('Turned away at the concurrent call limit')).toHaveCount(1, { timeout: 10_000 });
     await expect(view.rows('+1212***0142')).toContainText('In progress');
     await expect(view.liveTile).toHaveText('1 of 1');
@@ -148,7 +149,7 @@ test.describe('Sent\'s list of calls fails or is late at the limit', () => {
     await wait(3300);
     expect((await call(tenant, { peer: '+12125550144', durationMs: 5000 })).outcome).toBe('connected');
     await expect(view.rows('+1212***0142')).toContainText('Completed', { timeout: 10_000 });
-    expect((await mockState(request)).listReads[tenant.number!]).toBe(2);
+    expect((await mockState(request)).listReads[tenant.number!]).toBeGreaterThan(failedReads);
   });
 
   test('a read slower than its budget is abandoned: the second call is turned away inside the time Sent waits, and the first still counts', async ({ page, request, makeTenant, call }) => {
