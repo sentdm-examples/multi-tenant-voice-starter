@@ -1,4 +1,4 @@
-# Twilio subaccounts, Vapi, Retell, Telnyx or Sent: which gives each customer its own number and call limits?
+# Twilio subaccounts, Vapi, Retell, Telnyx or Sent in 2026: which gives each customer its own number and call limits?
 
 Short answer, from the pages read: Sent and Retell document a concurrent call limit that belongs to one customer's unit (a Sent voice agent, a Retell workspace). Telnyx documents one on an outbound voice profile, for outbound calls. Vapi describes concurrency as measured for the whole subscription and shared by every organization in it. For a country list per customer, Sent, Twilio, Telnyx and Retell each document one. The table has the detail and the sources.
 
