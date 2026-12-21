@@ -179,6 +179,7 @@ export function TenantDetailView({ id }: { id: string }) {
             <span>Calls appear here when Sent asks this app about one, or sends its call webhooks.</span>
           </div>
         ) : (
+          // biome-ignore lint/a11y/noNoninteractiveTabindex lint/a11y/useSemanticElements: a scrollable region has to take the keyboard focus (axe scrollable-region-focusable), and a section may not carry tabIndex
           <div className="table-wrap" role="region" aria-label="Recent calls" tabIndex={0}>
             <table className="table">
               <thead>

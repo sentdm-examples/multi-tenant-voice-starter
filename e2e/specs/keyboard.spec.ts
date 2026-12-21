@@ -9,7 +9,7 @@ test.skip(({ isMobile }) => isMobile, 'a phone has no keyboard to tab with');
 const focusedName = (page: Page) =>
   page.evaluate(() => {
     const element = document.activeElement as HTMLElement | null;
-    return element ? (element.getAttribute('aria-label') ?? element.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40) : '';
+    return element ? (element.getAttribute('aria-label') ?? element.querySelector('.sr-only')?.textContent ?? element.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40) : '';
   });
 
 test.describe('keyboard', () => {

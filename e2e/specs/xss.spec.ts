@@ -10,7 +10,7 @@ const PAYLOADS = [
   { tag: 'svg', name: '"><svg onload=window.__xss=1>' },
   { tag: 'script', name: '<script>window.__xss=1</script>' },
   { tag: 'attr', name: "' onmouseover='window.__xss=1" },
-  { tag: 'entity', name: '&lt;b&gt;bold&lt;/b&gt; ${7*7} {{7*7}}' },
+  { tag: 'entity', name: '&lt;b&gt;bold&lt;/b&gt; $' + '{7*7} {{7*7}}' },
 ];
 
 const ran = (page: Page) => page.evaluate(() => (window as unknown as { __xss?: number }).__xss);

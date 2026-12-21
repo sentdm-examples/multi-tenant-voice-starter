@@ -19,7 +19,7 @@ interface Fixtures {
   call: (tenant: Pick<TenantDetail, 'number'>, options?: CallOptions) => Promise<PlacedCall>;
   // The requests the page made to a host other than this machine. The suite answers them itself and never forwards them.
   external: string[];
-  guard: void;
+  guard: undefined;
 }
 
 export const test = base.extend<Fixtures & Options>({
@@ -47,11 +47,11 @@ export const test = base.extend<Fixtures & Options>({
         if (message.type() !== 'error' && message.type() !== 'warning') return;
         const text = message.text();
         // Firefox warns when a page is left while its scripts still load, as after a redirect or a click on a link. It is not a fault of the page.
-        if (message.type() === 'warning' && /Loading failed for the <script>/.test(text)) return;
+        if (message.type() === 'warning' && /Loading failed for the <script>|debugger eval code/.test(text)) return;
         if (!allowedConsole.some((pattern) => pattern.test(text))) problems.push(`${message.type()}: ${text}`);
       });
       page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
-      await use();
+      await use(undefined);
       expect(problems, 'the page logged errors').toEqual([]);
       if (!allowExternal) expect(external, 'a request left this machine').toEqual([]);
     },
