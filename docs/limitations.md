@@ -2,26 +2,18 @@
 
 What this example does not do, and what it did not verify. Read it before you build on it. The checks that were never made, and how to make them, are in the [manual test plan](manual-test-plan.md).
 
-## Open items
+## Known limits
 
-Nothing here is covered by a test or a live run that this repository records. The browser walkthroughs a person would do by hand were run with Playwright in Chrome (the suite, and the dated live runs below), not by a person, so the items below stay open until someone does them. Each item says why and how to close it. Browser tests run on Chrome (Chromium) only, so Firefox and Safari are not tested.
+Not tested: a call coming in from a real phone in another country (the caller country on an inbound agent call, and Sent's own `allowed_countries` on it), what a turned away caller hears on a phone, the Render and Vercel buttons, a screen reader, iOS Safari, Firefox, a real microphone in a browser window, and a cold start together with the call list read at the limit.
 
-What was seen of the country rule on real Sent: a browser call dialing a number outside the tenant's countries was rejected by the callback and recorded by Sent as `FAILED` with `rejected`, with the reason shown in the console (2026-12-15 and 2026-12-16, scripted headless Chrome).
+The browser walkthroughs were run with Playwright in Chrome, not by a person, apart from 2026-12-20, when the owner listened and answered two phone calls. Browser tests run on Chrome (Chromium) only.
 
-| Item | Why it is open | How to close it |
-| --- | --- | --- |
-| A call coming in from a real phone in another country: the caller country on an inbound agent call, and Sent's own `allowed_countries` on it | A browser call shows the tenant's own US number as the caller. Only a handset or a Sent number in another country gives a foreign caller | Call the tenant's number from a phone abroad and read the call record on the tenant page ([manual test plan](manual-test-plan.md#part-3-what-only-a-person-can-verify), checks 4 and 5). One short call, billed by the minute; an inbound leg of 24 s cost 0.0672 on 2026-12-20 |
-| What a turned away caller hears on a phone | The carrier plays the tone and the API does not show it | The same call, then write down what you hear (check 4) |
-| A human voice into a real microphone, and Chrome's permission prompts | The live runs used fake microphones that play speech, and headless Chrome with permissions granted | Part 3 checks 1 and 6 with two tabs and headphones. One call, about 0.018 per started minute observed |
-| A lost end webhook settled by the read at the limit, a failed read, a call Sent no longer lists, on real Sent | Sent has to misbehave, and it cannot be made to. These paths run against the mock in the browser suite and in CI | Watch the `Counts against the limit` marks and `decided in` on a real tenant over time |
-| A cold start plus the read at the limit, and a larger sample of `decided in` | Measured once on 2026-12-21: three turned away calls at 561, 590 and 546 ms and one admitted call at 110 ms. A cold callback alone took 1.6 s on 2026-12-16 | Leave the Vercel demo idle for ten minutes, hold one call, place a second at the limit, read `decided in`. A turned away call costs nothing |
-| Render deploy, the Render button and the Vercel button | The buttons clone the default branch, so they work only after the merge. A Render service is billed, about 13 US dollars a month | After the merge, press each button (checks 7 and 8) |
-| Firefox, Safari and iOS Safari | Chrome only, by the owner's decision | Part 3 check 6 in Safari |
-| A screen reader | None was run. The browser suite runs axe rules, which are not a screen reader | Open the tenant page with VoiceOver or NVDA and use the panel |
-| What a number costs, and what delete does to the number | Sent states neither | Delete a throwaway tenant, then look at the Sent dashboard and Billing (check 9) |
-| Whether another account has voice without asking support@sent.dm | Only the test account was used | Ask Sent support |
-
-Cost note: this repository places voice calls and sends no text messages. Voice amounts observed are in the sections below. The owner measured about 0.063 US dollars per SMS segment on 2026-12-21, charged each way and for inbound messages too; that figure is not from a run of this repository.
+- The country rule was seen on real Sent: a browser call dialing a number outside the tenant's countries was rejected by the callback and recorded by Sent as `FAILED` with `rejected`, with the reason shown in the console (2026-12-15 and 2026-12-16, scripted headless Chrome).
+- A lost end webhook settled by the read at the limit, a failed read and a call Sent no longer lists are tested against the mock and in CI, not against real Sent.
+- Decision time against real Sent was timed once, on 2026-12-21: 561, 590 and 546 ms at the limit and 110 ms for an admitted call.
+- Sent does not state what a number costs, and what deleting a sender profile does to its number was not observed.
+- Whether another account has voice enabled without asking support@sent.dm is unknown, because only one test account was used.
+- Cost note: this repository places voice calls and sends no text messages. The owner measured about 0.063 US dollars per SMS segment on 2026-12-21, charged each way and for inbound messages too; that figure is not from a run of this repository.
 
 ## What was checked against real Sent
 

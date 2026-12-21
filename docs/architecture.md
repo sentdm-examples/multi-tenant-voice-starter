@@ -25,7 +25,7 @@ A tenant is a row in the `tenants` table and a sender profile at Sent. The profi
 
 A tenant is created with `routing` set to `agent` or `callback`.
 
-| | `agent` | `callback` |
+| Routing | `agent` | `callback` |
 | --- | --- | --- |
 | Who answers | The tenant's voice agent. The number is bound to it with `agent_id` | This app. Sent posts a signed `call.request` question and follows the answer |
 | Where the limits are enforced | By Sent on the agent, and by this app on every question it is asked | By this app on every question |

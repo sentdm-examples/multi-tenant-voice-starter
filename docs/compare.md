@@ -2,7 +2,7 @@
 
 This page is written by the people who maintain this Sent example, so read it with that in mind. It compares one narrow thing: what each platform documents for giving every customer of yours its own number, its own concurrency limit and its own country list. Statements about Twilio, Vapi, Retell and Telnyx come from the pages linked in the last row, read on 2026-12-16. On 2026-12-17 the Twilio subaccounts and dialing permissions pages, the Vapi and Retell concurrency pages and the Telnyx concurrent call limits page were read again and said the same. If one is out of date, open an issue.
 
-| | Sent | Twilio | Vapi | Retell | Telnyx |
+| Topic | Sent | Twilio | Vapi | Retell | Telnyx |
 | --- | --- | --- | --- | --- | --- |
 | A unit per customer | Sender profile, reached with `x-profile-id` on an organization key | Subaccount | Organization | Workspace | Managed account (the docs list a Managed accounts API to create and read them) |
 | Own phone number per customer | Yes. A profile holds its own voice numbers, and its numbers are separate from the organization's | Yes. Twilio's page says a subaccount can have its own phone numbers and caller IDs | Not checked | Retell-managed US and Canada numbers can be bought in the dashboard or through the API. Whether a number belongs to one workspace was not checked | Not checked |

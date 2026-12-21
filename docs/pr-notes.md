@@ -1,6 +1,6 @@
 # Notes from the pull request
 
-This page holds the long form record that used to sit in the pull request description: what the pull request adds, what was run, what was observed live on real Sent with dates, decisions for the reviewer, and the live resources that exist. The short summary is in the pull request description. The tested table is in the [README](../README.md#tested-and-not-tested), and the open items are in [limitations](limitations.md) and the [manual test plan](manual-test-plan.md).
+This page holds the long form record that used to sit in the pull request description: what the pull request adds, what was run, what was observed live on real Sent with dates, decisions for the reviewer, and the live resources that exist. The short summary is in the pull request description. The tested table is in the [README](testing-record.md), and the open items are in [limitations](limitations.md) and the [manual test plan](manual-test-plan.md).
 
 Correction on 2026-12-21, from a run of the head `771b182`: the unit suite has 513 tests, not the 504 named in the text below. On SQLite 510 pass and 3 are skipped (the Postgres only tests). On Postgres 17 in CI all 513 pass. Lint, the prose lint and the typecheck pass.
 

@@ -1,6 +1,6 @@
 # What should I test by hand before I trust this repo?
 
-Run the ten minute offline smoke test first, then the live test with a real Sent account, then the checks that only a person with headphones and a phone can make. The automated suite and the offline demo prove the logic. They cannot prove that you hear a caller, that a separate handset rings, or that a call from another country is handled the way you expect. [Tested and not tested](../README.md#tested-and-not-tested) says what was already run and on which day.
+Run the ten minute offline smoke test first, then the live test with a real Sent account, then the checks that only a person with headphones and a phone can make. The automated suite and the offline demo prove the logic. They cannot prove that you hear a caller, that a separate handset rings, or that a call from another country is handled the way you expect. [The testing record](testing-record.md) says what was already run and on which day.
 
 Nothing in this plan needs a model key. This repository calls no model and holds no voice agent runtime. The agent that talks to a caller is your own program, for example [ai-voice-receptionist](https://github.com/sentdm-examples/ai-voice-receptionist), and it has its own costs.
 
