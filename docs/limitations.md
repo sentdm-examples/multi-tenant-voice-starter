@@ -2,6 +2,25 @@
 
 What this example does not do, and what it did not verify. Read it before you build on it. The checks that were never made, and how to make them, are in the [manual test plan](manual-test-plan.md).
 
+## Open items
+
+Nothing here is covered by a test or a live run. Each item says why and how to close it. Browser tests run on Chrome (Chromium) only, so Firefox and Safari are not tested.
+
+| Item | Why it is open | How to close it |
+| --- | --- | --- |
+| A call from a phone outside the tenant's countries, and Sent's own `allowed_countries` on it (agent tenants) | A browser call shows the tenant's own US number as the caller. Only a handset or a Sent number in another country gives a foreign caller | Call the tenant's number from a phone abroad and read the call record on the tenant page ([manual test plan](manual-test-plan.md#part-3-what-only-a-person-can-verify), checks 4 and 5). One short call, billed by the minute; an inbound leg of 24 s cost 0.0672 on 2026-12-20 |
+| What a turned away caller hears | The carrier plays the tone and the API does not show it | The same call, then write down what you hear (check 4) |
+| A human voice into a real microphone, and Chrome's permission prompts | The live runs used fake microphones that play speech, and headless Chrome with permissions granted | Part 3 checks 1 and 6 with two tabs and headphones. One call, about 0.018 per started minute observed |
+| A lost end webhook settled by the read at the limit, a failed read, a call Sent no longer lists, on real Sent | Sent has to misbehave, and it cannot be made to. These paths run against the mock in the browser suite and in CI | Watch the `Counts against the limit` marks and `decided in` on a real tenant over time |
+| A cold start plus the read at the limit, and a larger sample of `decided in` | Measured once on 2026-12-21: three turned away calls at 561, 590 and 546 ms and one admitted call at 110 ms. A cold callback alone took 1.6 s on 2026-12-16 | Leave the Vercel demo idle for ten minutes, hold one call, place a second at the limit, read `decided in`. A turned away call costs nothing |
+| Render deploy, the Render button and the Vercel button | The buttons clone the default branch, so they work only after the merge. A Render service is billed, about 13 US dollars a month | After the merge, press each button (checks 7 and 8) |
+| Firefox, Safari and iOS Safari | Chrome only, by the owner's decision | Part 3 check 6 in Safari |
+| A screen reader | None was run. The browser suite runs axe rules, which are not a screen reader | Open the tenant page with VoiceOver or NVDA and use the panel |
+| What a number costs, and what delete does to the number | Sent states neither | Delete a throwaway tenant, then look at the Sent dashboard and Billing (check 9) |
+| Whether another account has voice without asking support@sent.dm | Only the test account was used | Ask Sent support |
+
+Cost note: this repository places voice calls and sends no text messages. Voice amounts observed are in the sections below. The owner measured about 0.063 US dollars per SMS segment on 2026-12-21, charged each way and for inbound messages too; that figure is not from a run of this repository.
+
 ## What was checked against real Sent
 
 On 2026-12-15 the app was run against a real Sent account (an organization account used for testing) with the organization key, through a public tunnel, with `SENT_SANDBOX=true` first and then `false`. Every test resource was named `v14-e2e-` and deleted afterwards. That day the account refused every request for a new voice number, so everything that needs a tenant number could not be checked. On 2026-12-16 Auto Charge was turned on at the same account and the number steps were run (rows marked 2026-12-16 below).
