@@ -107,8 +107,10 @@ const summary: DemoSummary = {
 
 describe('parseDemoArgs and the banner', () => {
   test('reads the flags and reports unknown ones', () => {
-    assert.deepEqual(parseDemoArgs(['--production', '--verbose']), { production: true, verbose: true, help: false, unknown: [] });
+    assert.deepEqual(parseDemoArgs(['--production', '--verbose']), { production: true, verbose: true, help: false, appPort: null, mockPort: null, unknown: [] });
     assert.deepEqual(parseDemoArgs(['--nope']).unknown, ['--nope']);
+    assert.deepEqual(parseDemoArgs(['--app-port=3100', '--mock-port=4110']), { production: false, verbose: false, help: false, appPort: 3100, mockPort: 4110, unknown: [] });
+    assert.deepEqual(parseDemoArgs(['--app-port=abc', '--mock-port=70000']).unknown, ['--app-port=abc', '--mock-port=70000']);
   });
 
   test('the banner lists the urls and the password, says they are sample values, and shows the tenants and the calls', () => {
@@ -257,6 +259,22 @@ describe('runDemo', () => {
     const h = harness({ build: true });
     assert.equal(await runDemo(['--production'], h.deps), 0);
     assert.ok(h.started[1]?.args.includes('start'));
+  });
+
+  test('ports given on the command line are used as they are, and a taken one stops the demo', async () => {
+    const h = harness({ freePorts: (port) => port !== 3000 });
+    assert.equal(await runDemo(['--app-port=3100', '--mock-port=4110'], h.deps), 0);
+    assert.equal(h.started[1]?.env.PORT, '3100');
+    assert.equal(h.started[0]?.env.MOCK_SENT_PORT, '4110');
+
+    const taken = harness({ freePorts: (port) => port !== 3100 });
+    assert.equal(await runDemo(['--app-port=3100'], taken.deps), 1);
+    assert.match(taken.errors.join('\n'), /Port 3100 for the app is in use/);
+    assert.equal(taken.started.length, 0);
+
+    const same = harness();
+    assert.equal(await runDemo(['--app-port=3100', '--mock-port=3100'], same.deps), 1);
+    assert.match(same.errors.join('\n'), /different ports/);
   });
 
   test('refuses --production without a build and starts nothing', async () => {

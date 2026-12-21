@@ -364,9 +364,12 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
       const profile = profileOf(req);
       if (isReply(profile)) return profile;
       callList.requests += 1;
-      if (callList.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, callList.delayMs));
-      if (callList.fail) return failure(500, 'INTERNAL_001', 'The mock was told to fail this read.');
       const number = url(req).searchParams.get('number');
+      // A fault named for one number leaves every other number's reads alone, so tests of different tenants can run side by side.
+      const fault = (number ? listFaults.get(number) : undefined) ?? callList;
+      if (number) listReads.set(number, (listReads.get(number) ?? 0) + 1);
+      if (fault.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, fault.delayMs));
+      if (fault.fail) return failure(500, 'INTERNAL_001', 'The mock was told to fail this read.');
       const size = Math.min(100, Number(url(req).searchParams.get('page_size') ?? 20) || 20);
       const list = [...calls.values()].filter((call) => call.profileId === profile?.id && (!number || call.number === number) && !call.unlisted).sort((x, y) => y.startedAt.localeCompare(x.startedAt)).slice(0, size);
       return ok({ calls: list.map(callJson), pagination: { has_more: false, page: 1 } });
@@ -546,7 +549,8 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
   async function deliver(event: string, call: Call, extra: Record<string, unknown> = {}, duplicate = false): Promise<void> {
     const hook = [...webhooks.values()].find((w) => w.active && w.inheritable && w.eventTypes.includes('call'));
     if (!hook) return;
-    const at = new Date(options.now()).toISOString();
+    // A call that was backdated started in the past, and Sent's first event says so.
+    const at = new Date(event === 'call.initiated' ? Date.parse(call.startedAt) : options.now()).toISOString();
     const raw = JSON.stringify({
       field: 'call',
       event,
@@ -579,6 +583,8 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
   }
 
   const callList = { fail: false, delayMs: 0, requests: 0 };
+  const listFaults = new Map<string, { fail: boolean; delayMs: number }>();
+  const listReads = new Map<string, number>();
   const live = (predicate: (call: Call) => boolean) => [...calls.values()].filter((call) => (call.status === 'INITIATED' || call.status === 'ANSWERED') && predicate(call)).length;
 
   const finish = async (call: Call, status: 'COMPLETED' | 'FAILED', reason: string | null, duplicate: boolean, silent = false) => {
@@ -601,6 +607,8 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
     const direction = body.direction === 'outbound' ? 'outbound' : 'inbound';
     const peer = str(body.peer);
     const durationMs = typeof body.durationMs === 'number' ? Math.max(0, body.durationMs) : 3000;
+    // backdateSeconds: the call started this long ago, so a test can try what the app does with an old call without waiting for it to age.
+    const backdateMs = typeof body.backdateSeconds === 'number' ? Math.max(0, body.backdateSeconds) * 1000 : 0;
     const duplicate = body.duplicate === true;
     // stuck: the call is admitted and never answered or ended, as a browser call whose windows were closed. Sent's record stays INITIATED.
     // loseEnd: the call ends at Sent, and its end webhook never arrives. unlisted: GET /v3/voice/calls leaves the call out.
@@ -621,7 +629,7 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
       toNumber: direction === 'inbound' ? number : peer,
       status: 'INITIATED',
       failureReason: null,
-      startedAt: new Date(options.now()).toISOString(),
+      startedAt: new Date(options.now() - backdateMs).toISOString(),
       endedAt: null,
       durationSeconds: null,
       price: null,
@@ -701,6 +709,16 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
   async function control(method: string, parts: string[], body: Record<string, unknown>): Promise<Reply> {
     const [, name] = parts;
     if (method === 'POST' && name === 'calls') return { status: 200, body: await placeCall(body) };
+    if (method === 'POST' && name === 'call-list') {
+      // Makes the reads of GET /v3/voice/calls fail or answer late, for the number named or, with no number, for every number.
+      const setting = { fail: body.fail === true, delayMs: typeof body.delayMs === 'number' ? Math.max(0, body.delayMs) : 0 };
+      const target = str(body.number);
+      if (target) {
+        if (setting.fail || setting.delayMs > 0) listFaults.set(target, setting);
+        else listFaults.delete(target);
+      } else Object.assign(callList, setting);
+      return { status: 200, body: { ok: true, number: target, ...setting } };
+    }
     if (method === 'POST' && name === 'webhook') {
       // Where the webhooks go, for a mock started before the app knew its address.
       const target = str(body.url);
@@ -719,6 +737,7 @@ export function createMock(partial: Partial<MockOptions> = {}): MockSent {
           agents: [...agents.values()].map((a) => ({ id: a.id, name: a.name, profileId: a.profileId, limits: a.limits })),
           numbers: [...numbers.values()].map((n) => ({ number: n.number, profileId: n.profileId, status: n.status, routesTo: routesTo(n), agentId: n.agentId })),
           calls: calls.size,
+          listReads: Object.fromEntries(listReads),
           live: live(() => true),
         },
       };
@@ -782,7 +801,11 @@ Control routes, no key needed:
                          places a simulated call and answers how it was decided. Add "stuck":true for a call that is
                          never answered and never ends, "loseEnd":true for a call whose end webhook is never sent, and
                          "unlisted":true for a call that GET /v3/voice/calls leaves out, and
-                         "noAnswerSignal":true for a call that is held open with no answered event and an INITIATED record
+                         "noAnswerSignal":true for a call that is held open with no answered event and an INITIATED record, and
+                         "backdateSeconds":90 for a call that started that long ago
+  POST /__mock/call-list {"number":"+12125550101","fail":false,"delayMs":1500}
+                         makes the reads of the call list for that number fail or answer late. Without a number it applies to all.
+                         Send it with no fail and no delay to put the number back to normal.
   POST /__mock/webhook   {"url":"http://127.0.0.1:3000/webhooks/sent","secret":"whsec_..."}
   GET  /__mock/state     what the mock holds`;
 

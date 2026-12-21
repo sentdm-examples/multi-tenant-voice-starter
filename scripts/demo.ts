@@ -34,21 +34,35 @@ export interface DemoOptions {
   production: boolean;
   verbose: boolean;
   help: boolean;
+  // Ports given on the command line. They are used as they are, and the demo stops when one is taken. Null picks the first free port.
+  appPort: number | null;
+  mockPort: number | null;
   unknown: string[];
 }
 
+const portFlag = (argv: string[], name: string): number | null | 'invalid' => {
+  const found = argv.find((arg) => arg.startsWith(`${name}=`));
+  if (found === undefined) return null;
+  const port = Number(found.slice(name.length + 1));
+  return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : 'invalid';
+};
+
 export function parseDemoArgs(argv: string[]): DemoOptions {
   const known = ['--production', '--verbose', '--help', '-h'];
+  const appPort = portFlag(argv, '--app-port');
+  const mockPort = portFlag(argv, '--mock-port');
   return {
     production: argv.includes('--production'),
     verbose: argv.includes('--verbose'),
     help: argv.includes('--help') || argv.includes('-h'),
-    unknown: argv.filter((arg) => !known.includes(arg)),
+    appPort: appPort === 'invalid' ? null : appPort,
+    mockPort: mockPort === 'invalid' ? null : mockPort,
+    unknown: argv.filter((arg) => !known.includes(arg) && !(arg.startsWith('--app-port=') && appPort !== 'invalid') && !(arg.startsWith('--mock-port=') && mockPort !== 'invalid')),
   };
 }
 
 export const USAGE = `Usage:
-  npm run demo [-- --production] [-- --verbose]
+  npm run demo [-- --production] [-- --verbose] [-- --app-port=3100 --mock-port=4110]
 
 Runs the app with no .env file and no Sent account. It starts the offline mock of Sent (npm run mock:sent)
 and the app with a temporary database, creates three fictional tenants through the app, places a few simulated
@@ -57,9 +71,11 @@ calls and prints how each one was decided. Press Ctrl+C to stop both and delete 
   --production   Run "next start" on an existing build (npm run build) instead of "next dev".
                  "npm run demo:production" builds first.
   --verbose      Show the output of the app and the mock while they run.
+  --app-port=N   Use port N for the app and stop if it is taken. The end to end tests use it.
+  --mock-port=N  The same for the mock.
   --help         Show this text.
 
-The ports are 3000 for the app and 4010 for the mock. When one is taken, the next free port is used.
+The ports are 3000 for the app and 4010 for the mock. When one is taken and no port was given, the next free port is used.
 No call is placed and nothing reaches Sent. A key set in your shell or in .env is never used.`;
 
 // The first port from `start` up that is free and not in `taken`. `isFree` is injected so the search is testable.
@@ -366,8 +382,13 @@ export async function runDemo(argv: string[], deps: DemoDeps): Promise<number> {
   };
 
   try {
-    const appPort = await pickFreePort(DEFAULT_APP_PORT, deps.isPortFree);
-    const mockPort = await pickFreePort(DEFAULT_MOCK_PORT, deps.isPortFree, [appPort]);
+    const exactPort = async (port: number, what: string): Promise<number> => {
+      if (!(await deps.isPortFree(port))) throw new DemoError(`Port ${port} for the ${what} is in use. Free it or give another port.`);
+      return port;
+    };
+    const appPort = options.appPort === null ? await pickFreePort(DEFAULT_APP_PORT, deps.isPortFree) : await exactPort(options.appPort, 'app');
+    const mockPort = options.mockPort === null ? await pickFreePort(DEFAULT_MOCK_PORT, deps.isPortFree, [appPort]) : await exactPort(options.mockPort, 'mock');
+    if (mockPort === appPort) throw new DemoError('The app and the mock need different ports.');
     tempDir = await deps.makeTempDir();
     const secrets = generateSecrets(deps.random);
     const input: DemoEnvInput = { ...secrets, appPort, mockPort, databasePath: join(tempDir, 'demo.db'), base: deps.baseEnv };
