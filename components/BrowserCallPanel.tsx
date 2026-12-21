@@ -107,9 +107,16 @@ export function BrowserCallPanel({ tenant }: { tenant: TenantDetail }) {
       client.current = created;
       setPhase('registered');
     } catch (error) {
-      const unknown = error instanceof Error && 'code' in error && error.code === 'UNKNOWN';
+      const code = error instanceof Error && 'code' in error ? error.code : undefined;
       // Both causes seen live give UNKNOWN: a private window (Chrome has no push there) and Sent's limit of 5 new registrations an hour for one identity.
-      note(`Could not register: ${detail(error)}${unknown ? ' This happens in a private window, and after five new registrations of one line within an hour. Use a normal window, or pick another line.' : ''}`);
+      const why =
+        code === 'UNKNOWN'
+          ? ' This happens in a private window, and after five new registrations of one line within an hour. Use a normal window, or pick another line.'
+          : // Seen on 2026-12-17: the client sent the mock's token to api.sent.dm, which answered 401.
+            code === 'TOKEN_INVALID'
+            ? " Sent's voice service did not accept the token. In the offline demo this is expected, because the mock of Sent issues a stand in token that only the real service could check."
+            : '';
+      note(`Could not register: ${detail(error)}${why}`);
       setPhase('idle');
     }
   };
