@@ -52,7 +52,7 @@ export async function runDemoTraffic(deps: TrafficDeps): Promise<TrafficResult> 
       body: JSON.stringify({ number, peer: call.peer, direction: call.direction ?? 'inbound', durationMs: call.durationMs, duplicate: call.duplicate === true }),
     });
     const where = placed.body.peerCountry ? ` (${placed.body.peerCountry})` : '';
-    lines.push(`${call.tenant.padEnd(20)} ${call.label}${where}: ${describe(placed.body.outcome, placed.body.reason)}`);
+    lines.push(`${call.tenant.padEnd(20)} ${call.label}${where}: ${describeOutcome(placed.body.outcome, placed.body.reason)}`);
   }
   // The call webhooks of the calls that were turned away arrive at once. The long calls end later.
   await deps.sleep(1500);
@@ -60,7 +60,7 @@ export async function runDemoTraffic(deps: TrafficDeps): Promise<TrafficResult> 
   return { lines, tenants: list.body.tenants };
 }
 
-function describe(outcome: string | undefined, reason: string | undefined): string {
+function describeOutcome(outcome: string | undefined, reason: string | undefined): string {
   switch (outcome) {
     case 'agent':
       return 'taken by the agent';

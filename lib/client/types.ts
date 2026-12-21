@@ -83,6 +83,8 @@ export interface CallView {
   outcome: string | null;
   decision: 'admitted' | 'rejected' | null;
   decisionReason: string | null;
+  // How long this app took to decide the call, in milliseconds, or null when no call question decided it.
+  decisionMs: number | null;
   failureReason: string | null;
   agentConnected: boolean;
   durationSeconds: number | null;

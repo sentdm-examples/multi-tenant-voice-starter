@@ -212,6 +212,7 @@ export function TenantDetailView({ id }: { id: string }) {
                     <td className="reason">
                       {call.outcome ?? (call.failureReason ? <span className="mono">{call.failureReason}</span> : '')}
                       {call.liveNote && <div className="muted live-note">{call.liveNote}</div>}
+                      {call.decisionMs !== null && <div className="muted decision-time">decided in {call.decisionMs} ms</div>}
                     </td>
                   </tr>
                 ))}

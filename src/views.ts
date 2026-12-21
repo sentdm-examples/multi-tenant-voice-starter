@@ -123,6 +123,7 @@ export function callView(call: CallRow, now: number, staleAfter: number): CallVi
     outcome: (call.decisionReason && REJECTIONS[call.decisionReason]) || explainCallFailure(call.failureReason),
     decision: call.decision,
     decisionReason: call.decisionReason,
+    decisionMs: call.decisionMs,
     failureReason: call.failureReason,
     agentConnected: call.agentConnected,
     durationSeconds: call.durationSeconds,

@@ -46,6 +46,11 @@ export const UNATTRIBUTED_BODY_CHARS = 20_000;
 
 export type Dialect = 'sqlite' | 'postgres';
 
+// Columns added after the first release. CREATE TABLE IF NOT EXISTS leaves a table that exists as it is, so a database made by an
+// earlier version gets each of these here: Postgres in the schema statements below, SQLite when the file is opened
+// (SQLite has no ADD COLUMN IF NOT EXISTS, so the SQLite backend reads the table's columns first).
+export const ADDED_COLUMNS: readonly { table: string; column: string; type: string }[] = [{ table: 'calls', column: 'decision_ms', type: 'INTEGER' }];
+
 export function schemaStatements(dialect: Dialect): string[] {
   const pg = dialect === 'postgres';
   // Byte order comparison keeps ISO timestamps and ids sorting the same way on both databases.
@@ -91,6 +96,7 @@ export function schemaStatements(dialect: Dialect): string[] {
       status TEXT NOT NULL,
       decision TEXT,
       decision_reason TEXT,
+      decision_ms INTEGER,
       failure_reason TEXT,
       agent_connected INTEGER NOT NULL DEFAULT 0,
       duration_seconds INTEGER,
@@ -111,6 +117,7 @@ export function schemaStatements(dialect: Dialect): string[] {
       reason TEXT NOT NULL,
       body TEXT NOT NULL
     )`,
+    ...(pg ? ADDED_COLUMNS.map(({ table, column, type }) => `ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} ${type}`) : []),
   ];
 }
 
@@ -156,6 +163,7 @@ interface CallDb {
   status: CallStatus;
   decision: 'admitted' | 'rejected' | null;
   decision_reason: RejectReason | null;
+  decision_ms: number | string | null;
   failure_reason: string | null;
   agent_connected: number | string;
   duration_seconds: number | string | null;
@@ -215,6 +223,7 @@ const toCall = (r: CallDb): CallRow => ({
   status: r.status,
   decision: r.decision,
   decisionReason: r.decision_reason,
+  decisionMs: r.decision_ms === null ? null : Number(r.decision_ms),
   failureReason: r.failure_reason,
   agentConnected: Number(r.agent_connected) === 1,
   durationSeconds: r.duration_seconds === null ? null : Number(r.duration_seconds),
@@ -423,6 +432,11 @@ export class SqlStore implements Store {
       const [row] = await tx.query<CallDb>('SELECT * FROM calls WHERE id = ? AND tenant_id = ?', [input.callId, input.tenantId]);
       return { call: toCall(row as CallDb), replay: false };
     });
+  }
+
+  async recordDecisionMs(tenantId: string, callId: string, milliseconds: number) {
+    // The first decision of a call keeps its time: Sent's retry of a question gets the same answer and is not measured again.
+    await this.backend.run('UPDATE calls SET decision_ms = ? WHERE id = ? AND tenant_id = ? AND decision IS NOT NULL AND decision_ms IS NULL', [Math.max(0, Math.round(milliseconds)), callId, tenantId]);
   }
 
   async applyCallEvent(eventId: string, tenantId: string, event: CallEvent, now: Date): Promise<EventOutcome> {

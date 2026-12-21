@@ -97,6 +97,8 @@ export interface CallRow {
   // Set when the callback decided this call.
   decision: 'admitted' | 'rejected' | null;
   decisionReason: RejectReason | null;
+  // How long the callback took to decide this call, in milliseconds, from the question's arrival to the decision. It includes the read of Sent's calls when the question was at the limit. Null for a call that no question decided.
+  decisionMs: number | null;
   failureReason: string | null;
   agentConnected: boolean;
   durationSeconds: number | null;
@@ -199,6 +201,8 @@ export interface Store {
 
   // Decides one call under a per tenant lock, so two calls arriving together cannot both take the last slot.
   admitCall(input: AdmitInput, decide: Decide): Promise<Admission>;
+  // Stores how long the callback took to decide the call. Only a call that has a decision and no time yet takes it, so a repeated question keeps the first.
+  recordDecisionMs(tenantId: string, callId: string, milliseconds: number): Promise<void>;
   // Records the event id and applies the event in one transaction. A second delivery of the same event id changes nothing.
   applyCallEvent(eventId: string, tenantId: string, event: CallEvent, now: Date): Promise<EventOutcome>;
   // Calls that count against the limit now.

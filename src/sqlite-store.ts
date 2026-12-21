@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { type Backend, type Db, type Tx, EVENT_RETENTION_MS, SqlStore, schemaStatements } from './sql-store';
+import { ADDED_COLUMNS, type Backend, type Db, type Tx, EVENT_RETENTION_MS, SqlStore, schemaStatements } from './sql-store';
 
 class SqliteBackend implements Backend {
   private readonly db: DatabaseSync;
@@ -13,6 +13,11 @@ class SqliteBackend implements Backend {
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
     for (const statement of schemaStatements('sqlite')) this.db.exec(statement);
+    // A file made by an earlier version lacks the columns added since. CREATE TABLE IF NOT EXISTS leaves its tables as they are.
+    for (const { table, column, type } of ADDED_COLUMNS) {
+      const present = (this.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((existing) => existing.name === column);
+      if (!present) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    }
   }
 
   private exclusive<T>(work: () => Promise<T> | T): Promise<T> {

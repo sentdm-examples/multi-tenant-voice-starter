@@ -85,6 +85,8 @@ export function createCallback(deps: CallbackDeps): (req: Request) => Promise<Re
   const { store, secretBox, liveSync, now } = deps;
 
   return async (req) => {
+    // The clock of the decision time is real elapsed time, not the injected `now`, which a test moves by hand.
+    const started = performance.now();
     let raw: Buffer;
     try {
       raw = await readBytes(req);
@@ -153,6 +155,9 @@ export function createCallback(deps: CallbackDeps): (req: Request) => Promise<Re
         await liveSync.refresh(tenant);
         admission = await admit(false);
       }
+      // How long the decision took, including the read of Sent's calls at the limit. Nothing but the number is stored, and a failure to
+      // store it never changes the answer: the call has been decided.
+      await store.recordDecisionMs(tenant.id, question.callId, performance.now() - started).catch(() => undefined);
       if (admission.call.decision === 'admitted' && route) return json(route);
       return json(rejectAnswer(admission.call.decisionReason ?? 'unsupported'));
     } catch (err) {

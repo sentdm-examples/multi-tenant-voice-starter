@@ -97,7 +97,7 @@ test('the schema is created in one transaction under a transaction scoped lock, 
   assert.equal(recorded.queries[0], 'BEGIN');
   assert.match(recorded.queries[1] ?? '', /^SELECT pg_advisory_xact_lock\(\$1\)$/);
   assert.equal(recorded.queries.at(-1), 'COMMIT');
-  assert.ok(recorded.queries.slice(2, -1).every((sql) => /^CREATE (TABLE|INDEX) IF NOT EXISTS/.test(sql)));
+  assert.ok(recorded.queries.slice(2, -1).every((sql) => /^(CREATE (TABLE|INDEX) IF NOT EXISTS|ALTER TABLE \w+ ADD COLUMN IF NOT EXISTS)/.test(sql)));
   assert.ok(!recorded.queries.some((sql) => /pg_advisory_(un)?lock\(/.test(sql)));
   assert.equal(recorded.released(), 1);
 });

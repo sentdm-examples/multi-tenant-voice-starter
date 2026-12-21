@@ -345,6 +345,62 @@ describe('at the limit, Sent says which calls are still live', () => {
     assert.ok(Date.now() - started < 1500, `answered after ${Date.now() - started} ms`);
   });
 
+  test('the time of each decision is recorded with the call, the read at the limit included', async () => {
+    const { number, secret, tenant } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    const admitted = (await app.store.getCall(tenant.id, first.callId))!;
+    assert.equal(typeof admitted.decisionMs, 'number', 'an admitted call has a decision time');
+    assert.ok(admitted.decisionMs! >= 0 && admitted.decisionMs! < 1500, `decided in ${admitted.decisionMs} ms`);
+
+    app.sent.calls.push(sentRecord(number, first.callId, 'answered', null));
+    app.sent.listDelayMs = 300;
+    const second = question({ number });
+    assert.equal(actionOf(await ask(app, second, secret)), 'reject');
+    const rejected = (await app.store.getCall(tenant.id, second.callId))!;
+    assert.ok(rejected.decisionMs! >= 290, `a decision that waited for a 300 ms read took ${rejected.decisionMs} ms`);
+    assert.ok(rejected.decisionMs! < 1500, `decided in ${rejected.decisionMs} ms`);
+  });
+
+  test('a read inside its budget keeps the whole decision under the 1.5 seconds Sent allows less a margin, and a read over it is abandoned at 800 ms', async () => {
+    const { number, secret, tenant } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    app.sent.calls.push(sentRecord(number, first.callId, 'completed', iso(10)));
+
+    app.sent.listDelayMs = 400;
+    const inBudget = question({ number });
+    assert.equal(actionOf(await ask(app, inBudget, secret)), 'connectToNumber', 'a 400 ms read still finds the ended call');
+    const fast = (await app.store.getCall(tenant.id, inBudget.callId))!;
+    assert.ok(fast.decisionMs! >= 390 && fast.decisionMs! < 800 + 300, `decided in ${fast.decisionMs} ms`);
+
+    app.sent.calls.push(sentRecord(number, inBudget.callId, 'answered', null));
+    app.sent.listDelayMs = 3000;
+    const over = question({ number });
+    assert.equal(actionOf(await ask(app, over, secret)), 'reject', 'the read is abandoned, so the call counted as live stands');
+    const slow = (await app.store.getCall(tenant.id, over.callId))!;
+    assert.ok(slow.decisionMs! >= 750, `abandoned after ${slow.decisionMs} ms`);
+    assert.ok(slow.decisionMs! < 1500, `abandoned after ${slow.decisionMs} ms`);
+  });
+
+  test('a repeated question keeps the first decision time', async () => {
+    const { number, secret, tenant } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    const first = question({ number });
+    await ask(app, first, secret);
+    const before = (await app.store.getCall(tenant.id, first.callId))!.decisionMs;
+    await ask(app, first, secret);
+    assert.equal((await app.store.getCall(tenant.id, first.callId))!.decisionMs, before);
+  });
+
+  test('a test question and a call that came by webhook alone have no decision time', async () => {
+    const { number, secret, tenant } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
+    await ask(app, question({ number, test: true }), secret);
+    assert.equal((await app.store.listCalls(tenant.id, { limit: 5 })).length, 0);
+    const id = newCallId();
+    await deliver(app, callEvent({ accountId: tenant.profileId!, event: 'call.initiated', callId: id, number }));
+    assert.equal((await app.store.getCall(tenant.id, id))!.decisionMs, null);
+  });
+
   test('a call that is not in a list that reaches back to it is closed, but only once it is older than the lag', async () => {
     const { number, secret, tenant } = await makeTenant(app, { routing: 'callback', maxConcurrentCalls: 1 });
     const first = question({ number });
