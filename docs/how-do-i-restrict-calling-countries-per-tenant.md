@@ -43,6 +43,12 @@ curl -X PATCH http://127.0.0.1:3000/api/operator/tenants/$TENANT_ID \
 
 Send an empty list to allow every country. The app writes the list to the agent first and saves it only after Sent accepts it. The default for new tenants is `DEFAULT_ALLOWED_COUNTRIES`, which is `US` unless you change it, because a platform that opens every country by default gives toll fraud a way in.
 
+## Examples
+
+- To block international calls for one customer, give that customer a list with only its own country, for example `["US"]`. A call from, or dialed to, a number in any other country is declined in the callback, and so is a caller who hides the number.
+- For a customer that serves the United Kingdom and Canada, send `["GB", "CA"]`. The country comes from the number, so `+1 416` counts as `CA` and `+1 212` as `US`.
+- The list belongs to one tenant. A customer that needs a different list is a different tenant, with its own number and its own agent.
+
 ## Where the code is
 
 - [`src/countries.ts`](../src/countries.ts): country of a number, list validation, number masking.
