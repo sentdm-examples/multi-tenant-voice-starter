@@ -50,11 +50,21 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   } catch {
     throw new Error('Cannot reach the server. Check the connection and try again.');
   }
-  const body: unknown = await response.json().catch(() => ({}));
+  // A body that cannot be read is no answer. When a page is left while a request is open, the body of a 200 can fail to read, and treating
+  // that as an empty object let a page render data that was not there (found by the WebKit iPhone smoke run: `data.totals` of the dashboard).
+  let body: unknown;
+  let readable = true;
+  try {
+    body = await response.json();
+  } catch {
+    readable = false;
+    body = {};
+  }
   if (response.status === 401) {
     const target = expiredSessionTarget(path);
     if (target) window.location.href = target;
   }
   if (!response.ok) throw new ApiError(response.status, body);
+  if (!readable) throw new Error('The server sent an answer that could not be read. Try again.');
   return body as T;
 }

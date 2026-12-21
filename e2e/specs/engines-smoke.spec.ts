@@ -7,6 +7,10 @@ import { uniqueName } from '../support/operator';
 // client, a microphone and a notification permission that these engines cannot fake the way Chromium does.
 // WebKit with an iPhone viewport approximates Safari on iOS. It is not a real iPhone.
 
+// Firefox prints this warning for a script that Playwright itself runs in the page ("debugger eval code"), not for one of the app. It is the
+// only console message allowed, and the same fixture still fails the test on any other warning, error or page error.
+test.use({ allowedConsole: [/Layout was forced before the page was fully loaded/] });
+
 test.describe('smoke: sign in, create, admit, turn away, suspend and resume', () => {
   test('sign in through the form, then create a tenant through the form', async ({ page, context, request }) => {
     await context.clearCookies();
