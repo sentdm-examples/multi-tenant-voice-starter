@@ -10,7 +10,7 @@
 
 ## Checks
 
-Run `npm run check` before opening a pull request. It runs the typecheck for the app, the scripts and the tests, the Biome lint, the prose check, `npm test` and `npm audit`. CI runs the same steps and also runs `npm run build`.
+Run `npm run check` before opening a pull request. It runs the typecheck for the app, the scripts, the tests and the `e2e` folder, the Biome lint, the prose check, `npm test` and `npm audit`. CI runs the same steps and also runs `npm run build`.
 
 `npm test` runs the tests in `tests/` against an in-memory SQLite database, a fake Sent client, a stub of the Sent SDK and the offline mock, so it never calls the Sent API. Set `TEST_DATABASE_URL` to a Postgres connection string to run the same suite against the Postgres store as well. The Postgres tests empty the tables of that database, so use a throwaway database.
 
@@ -19,6 +19,8 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/platform_test np
 ```
 
 To run one test file, use `npx tsx --test tests/<file>.test.ts`.
+
+`npm run e2e` runs the browser suite in `e2e/` with Playwright against the offline demo: run `npx playwright install` once, then `npm run e2e`. It builds the app first, starts the demo on ports 3100 and 4110 (and a second one on 3200 and 4210), and drives Chromium, Firefox, WebKit and a phone sized Chromium window. `npm run e2e:headed` shows Chromium in a window, slowed down. CI runs it in its own `e2e` job and keeps the report and the traces of a failed run for 14 days. Run it for a change to a page, to the callback or to the mock. It does not replace the live checks in [the manual test plan](docs/manual-test-plan.md).
 
 The prose check (`npm run lint:prose`) fails on dashes, stock marketing words, "not just X but Y" phrasing, placeholder names and bold label bullets. It is a local pattern check, not an AI detector. Add `lint-prose: ignore` to a line that has to stay as it is.
 

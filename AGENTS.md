@@ -9,6 +9,7 @@ This repository is an open source example: a multi-tenant voice platform starter
 - `npm test` runs the suite on an in-memory SQLite database. Set `TEST_DATABASE_URL` to a throwaway Postgres database to run it on Postgres too, and note that it empties the tables of that database.
 - `npm run typecheck`, `npm run lint`, `npm run lint:prose`, `npm run check` (all of them plus tests and `npm audit`).
 - `npx tsx --test tests/<file>.test.ts` runs one test file.
+- `npm run e2e` builds the app and runs the browser suite in `e2e/` (Playwright: Chromium, Firefox, WebKit and a 390 by 844 phone window on Chromium) against `npm run demo --production`. It starts two demos on ports 3100 and 4110, and 3200 and 4210, with empty temporary databases, and needs `npx playwright install` once. `npm run e2e:headed` shows Chromium in a window with each step slowed down. `npm run e2e:rerun` skips the build. `E2E_BROWSERS=chromium` limits the projects, and `npx playwright test -c e2e/playwright.config.ts <file> --project=chromium` runs one spec.
 
 ## Rules a change must keep
 
@@ -30,6 +31,16 @@ This repository is an open source example: a multi-tenant voice platform starter
 - Deploy files: `render.yaml` is a Render Blueprint (a Docker web service and a paid Postgres database, no free plans: a sleeping service would miss the 2.5 second callback) and must keep passing Render's schema, `https://render.com/schema/render.yaml.json`, and `tests/deploy.test.ts`. `vercel.json` must not have a `framework` or `functions` key while `render.yaml` exists: Vercel's CLI reads `render.yaml` as services and refuses them (seen on 2026-12-16). The README's two deploy buttons are pinned by the same test. `PUBLIC_BASE_URL` is read from `RENDER_EXTERNAL_URL` or `VERCEL_PROJECT_PRODUCTION_URL` when unset.
 - The Dockerfile keeps `chmod -R a+rX /app` after the last `COPY`, because `COPY` keeps the modes of a checkout and the app runs as `node`. Build from a copy with every file at mode 600 to check it. The image is not run in CI.
 - The Postgres schema is created under a transaction scoped advisory lock (`createPostgresSchema`). A session scoped lock leaks behind a pooled address such as Neon's and hangs every start.
+
+## The browser suite
+
+- Every test makes its own tenant through the operator API (`makeTenant` in `e2e/support/fixtures.ts`, which deletes it afterwards) and places calls on that tenant's number through the mock (`call`). A test never changes the three demo tenants, and it never waits for a fixed time: it waits for the page to show the state (`expect(...).toHaveText`) or for a call to end.
+- Select by role, label or visible text, and scope to the row or region of the tenant under test. The tenant page has one table of calls (`TenantPage.rows(text)`), one tile for the live count (`TenantPage.liveTile`) and dialogs (`getByRole('dialog')`) that need a confirm click. A selector on a page wide `div` once opened the wrong tenant.
+- The `guard` fixture runs in every test: it fails the test on a console error or warning (a test that expects one lists it in `allowedConsole`) and blocks every request that is not for 127.0.0.1. Nothing reaches Sent. The one test that lets the voice client try its token exchange answers it with a 401 itself.
+- The mock steers what Sent does: `stuck`, `loseEnd`, `unlisted`, `noAnswerSignal` and `backdateSeconds` on a call, and `POST /__mock/call-list` to make Sent's list of calls fail or answer late for one number (`e2e/support/mock.ts`). Scope a fault to the tenant's number, so tests that run side by side do not see it.
+- The sign in lockout locks every sign in of an app for five minutes, so `auth-lockout.spec.ts` has its own demo (the `auth` project). Never add a wrong password attempt to another spec.
+- The accessibility check (`a11y.spec.ts`) fails on a serious or critical axe violation. No rule is switched off. A fix goes in the CSS or the component, not in the test.
+- A new spec needs to pass on every project, or skip with a reason (`test.skip(browserName !== 'chromium', 'why')`). Tag a few fast tests `@smoke`, which `E2E_SMOKE_ONLY=1` runs alone on Firefox, WebKit and the phone.
 
 ## Where things are
 

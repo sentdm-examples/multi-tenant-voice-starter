@@ -5,11 +5,15 @@
 			"src/**",
 			"scripts/**",
 			"tests/**",
+			"e2e/*.ts",
+			"e2e/specs/**",
+			"e2e/support/**",
 			"app/**/*.ts",
 			"app/**/*.tsx",
 			"components/**",
 			"lib/**",
 			"instrumentation.ts",
+			"proxy.ts",
 			"next.config.ts"
 		]
 	},

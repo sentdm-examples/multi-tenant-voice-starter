@@ -12,8 +12,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json && tsc --noEmit -p tests/tsconfig.json && tsc --noEmit -p e2e/tsconfig.json",
     "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
+    "e2e": "npm run build && playwright test -c e2e/playwright.config.ts",
+    "e2e:headed": "npm run build && playwright test -c e2e/playwright.config.ts --headed --workers=1 --project=setup --project=chromium",
+    "e2e:rerun": "playwright test -c e2e/playwright.config.ts",
+    "e2e:report": "playwright show-report e2e/report",
     "demo": "tsx scripts/demo.ts",
     "demo:production": "npm run build && tsx scripts/demo.ts --production",
     "init": "tsx scripts/init-env.ts",
@@ -36,7 +40,9 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.6.9",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.13.0",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",

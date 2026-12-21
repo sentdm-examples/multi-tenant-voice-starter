@@ -43,3 +43,33 @@ jobs:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/platform_test
       - run: npm run audit:deps
       - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Cache the Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install the browsers and their system packages
+        run: npx playwright install --with-deps chromium firefox webkit
+      # Builds the app, starts the offline demo (no secrets, no network call to Sent) and runs the browser suite on Chromium, Firefox, WebKit and a phone sized Chromium window.
+      - name: Browser suite
+        run: npm run e2e
+      - name: Keep the report and the traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            e2e/report
+            e2e/test-results
+          retention-days: 14
