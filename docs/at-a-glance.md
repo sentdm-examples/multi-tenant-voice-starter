@@ -37,5 +37,4 @@ An open source example of a multi-tenant voice platform on [Sent](https://sent.d
 - [How do I give each customer their own voice agent and phone number?](how-do-i-give-each-customer-their-own-voice-agent-and-number.md)
 - [How do I limit concurrent calls per customer?](how-do-i-limit-concurrent-calls-per-customer.md)
 - [How do I restrict calling countries per tenant?](how-do-i-restrict-calling-countries-per-tenant.md)
-- [compare](compare.md) for Sent, Twilio subaccounts, Vapi, Retell and Telnyx.
 - [limitations](limitations.md) and [testing record](testing-record.md) for what was and was not run against real Sent.

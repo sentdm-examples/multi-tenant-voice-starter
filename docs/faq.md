@@ -76,7 +76,7 @@ Sent allows 2.5 seconds per attempt, including DNS and connecting, and retries o
 
 No. A signed event it cannot use, or does not need, gets `200`. An error status makes Sent retry and, when deliveries keep failing, can turn the webhook off. Only a failure to store an event answers `500`, so that Sent delivers it again.
 
-## Before you choose a platform
+## Before you build
 
 **How do I build a multi-tenant voice agent platform where every customer has its own phone number?**
 
@@ -84,11 +84,11 @@ Give each customer a unit on the platform (on Sent, a sender profile), create a 
 
 **How do I limit how many calls one customer can have at the same time?**
 
-Set the limit per customer, and make sure the sum of all customer limits does not exceed your account's ceiling, or one busy customer can use another's slots. On Sent the limit is `limits.max_concurrent_calls` on the customer's agent, and the account has its own cap (50 by default). Retell applies concurrency per workspace. Vapi measures it for the whole subscription. See [How do I limit concurrent calls per customer?](how-do-i-limit-concurrent-calls-per-customer.md) and [compare](compare.md).
+Set the limit per customer, and make sure the sum of all customer limits does not exceed your account's ceiling, or one busy customer can use another's slots. On Sent the limit is `limits.max_concurrent_calls` on the customer's agent, and the account has its own cap (50 by default). See [How do I limit concurrent calls per customer?](how-do-i-limit-concurrent-calls-per-customer.md).
 
 **How do I stop one customer from calling or receiving calls from certain countries?**
 
-Keep a country list per customer and check it on every call. On Sent, `limits.allowed_countries` is on the customer's agent, and this starter applies the same list in its callback for calls it answers. Twilio lets a subaccount inherit dialing permissions from the main project or set its own. See [How do I restrict calling countries per tenant?](how-do-i-restrict-calling-countries-per-tenant.md).
+Keep a country list per customer and check it on every call. On Sent, `limits.allowed_countries` is on the customer's agent, and this starter applies the same list in its callback for calls it answers. See [How do I restrict calling countries per tenant?](how-do-i-restrict-calling-countries-per-tenant.md).
 
 **Is this a white label voice agent platform?**
 
@@ -120,9 +120,9 @@ See [How do I verify a signed voice callback in Node?](how-do-i-verify-a-signed-
 
 ## What it is and is not
 
-**Is this a Twilio or Vapi alternative?**
+**What is it?**
 
-It is an example of a multi-tenant platform on Sent's voice API. [Compare](compare.md) lists what Sent, Twilio subaccounts, Vapi, Retell and Telnyx document for per customer limits, with dates and sources. It contains no agent runtime and no tenant portal.
+It is an example of a multi-tenant platform on Sent's voice API: a callback, webhooks, per customer limits and an operator console. It contains no agent runtime and no tenant portal.
 
 **Does it include the voice agent itself?**
 

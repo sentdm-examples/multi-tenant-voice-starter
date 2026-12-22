@@ -4,8 +4,6 @@ Give each customer its own Sent voice agent and set `limits.max_concurrent_calls
 
 If one customer keeps using up all of your simultaneous phone lines, this is the fix: a limit on that customer's agent turns its extra calls away before they take a slot that another customer needs. It holds as long as the per customer limits add up to no more than your account cap, which the next section explains.
 
-Platforms handle a per customer limit differently. Retell applies concurrency per workspace, with its own quota in each ([Retell concurrency](https://docs.retellai.com/deploy/concurrency)). Vapi measures concurrency at the subscription level, shared by all organizations in it ([Vapi call concurrency](https://docs.vapi.ai/calls/call-concurrency)). Twilio subaccounts segment each customer's use of Twilio ([subaccounts](https://www.twilio.com/docs/iam/api/subaccounts)). Those three pages were read on 2026-12-17, and [compare](compare.md) has the rest. On Sent, the limit lives on the customer's voice agent, as the first sentence says.
-
 ## The two limits you have to think about
 
 | Limit | Set by | What happens over it |

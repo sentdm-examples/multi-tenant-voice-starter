@@ -4,7 +4,7 @@ Partly. It gives each client its own phone number, voice agent (or your own call
 
 ## Seven things agencies check
 
-A guide from Zian AI, "White-Label AI Voice Agent Platforms: 7 Checks" (published 2026-09-26, read on 2026-12-21), lists seven things to check before you resell a voice platform. The table gives this starter's answer to each. It describes what the code in this repository does, not what any vendor's platform does.
+Agencies check seven things before they resell a voice platform. The table gives this starter's answer to each, and it describes what the code in this repository does.
 
 | Check | This starter |
 | --- | --- |
@@ -22,7 +22,3 @@ A guide from Zian AI, "White-Label AI Voice Agent Platforms: 7 Checks" (publishe
 - Your name and logo. `PLATFORM_NAME` changes the name in the pages. Colors, logo and domain are yours to change in `components/` and `app/`.
 - Client billing, from the call prices the app stores.
 - The voice agent. The [ai-voice-receptionist](https://github.com/sentdm-examples/ai-voice-receptionist) example is one program that answers a Sent number.
-
-## If you mean reselling Vapi or Retell
-
-This repository does not wrap either. [compare](compare.md) lists what Twilio, Vapi, Retell, Telnyx and Sent document for a number, a concurrency limit and a country list per customer, with sources and dates. A repository in the `VapiAI` organization on GitHub, `VapiAI/vapi-concurrency-gateway`, describes itself as per tenant concurrent call caps for anyone reselling Vapi (read on 2026-12-21).

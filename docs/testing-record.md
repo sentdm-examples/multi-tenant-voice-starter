@@ -22,7 +22,7 @@ The full dated record of what was run, when, with what result. The short version
 | Browser walkthroughs a person would do by hand | Run with Playwright in Chrome, not by a person: against the offline demo (the suite above, headless in CI, in a visible slowed window with `npm run e2e:headed`) and, where recorded, against real Sent (2026-12-15 and 2026-12-16 scripted, 2026-12-20 two visible Chrome windows driven by a script while the owner listened and answered two phone calls). Country rule on real Sent: a browser call dialing a number outside the tenant's countries was rejected by the callback and recorded by Sent as `FAILED` with `rejected`, with the reason shown in the console | The dated rows above and [limitations](limitations.md#known-limits) |
 | Voice agent runtime, model calls | Not part of this repository, and no model was called | [limitations](limitations.md#what-the-app-leaves-out) |
 
-What each row relies on is in [limitations](limitations.md) and [going live](going-live.md#what-was-checked). What is still open, and how to close each item, is in [open items](limitations.md#known-limits). The long form record of the live sessions, with dates, is in [notes from the pull request](pr-notes.md).
+What each row relies on is in [limitations](limitations.md) and [going live](going-live.md#what-was-checked). The limits are listed in [limitations](limitations.md#known-limits).
 
 ## How the test commands work
 
