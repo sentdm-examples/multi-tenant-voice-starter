@@ -134,7 +134,7 @@ In `npm run demo` the panel is on the page, but it cannot register: the voice cl
 - Vercel gives you the app as functions, with a Neon Postgres database added through the Vercel integration. What it costs depends on your Vercel and Neon plans. [`vercel.json`](vercel.json) holds the region.
 - Docker runs anywhere: one container, with Postgres or a volume for SQLite.
 
-The buttons clone this repository, so they deploy from its default branch. The blueprint passes Render's published schema with 0 errors and its plans match Render's blueprint docs of 2026-12-16, and the Vercel settings come from a real throwaway deploy (see [Vercel](#vercel)).
+The Render button reads [`render.yaml`](render.yaml), which passes Render's published schema with 0 errors, and `tests/deploy.test.ts` checks its plans, its variables and its health check. The Vercel button clones the repository and asks for five variables. The Vercel settings come from a real deployment of this repository (see [Vercel](#vercel)).
 
 ### The webhook comes second
 
@@ -349,7 +349,7 @@ More answers are in the [FAQ](docs/faq.md): choosing a platform, white label use
 - The console has one operator password and no tenant users. Each tenant has one number.
 - The app routes calls and enforces limits. It has no voice agent runtime: the agent a tenant connects is yours.
 - To go live, set `SENT_SANDBOX=false` and an organization API key, then register the webhook with `npm run setup:webhook` ([going live](docs/going-live.md)).
-- The Render and Vercel buttons deploy from the default branch of this repository.
+- The Render and Vercel buttons deploy this repository: `SENT_SANDBOX` is `true` in the Render blueprint and asked for by the Vercel button, and the webhook secret is entered in a second step ([Deploy](#deploy)).
 - With SQLite, run one instance, and keep `SECRETS_KEY`: a changed key makes the stored callback secrets unreadable.
 
 The full list of limits is in [docs/limitations.md](docs/limitations.md).

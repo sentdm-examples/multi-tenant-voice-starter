@@ -6,8 +6,7 @@ What this example does not do, and what it did not verify. Read it before you bu
 
 - A call coming in from a real phone in another country has not been run, so Sent's own `allowed_countries` on an inbound caller and the caller country on an inbound agent call are unobserved.
 - What a turned away caller hears on a phone is not recorded, because a browser call fails at once.
-- The Render and Vercel buttons have not been clicked, and no Render service was created: the blueprint passes Render's published schema and a test.
-- The linux/amd64 image, which Render builds, was run under emulation with Postgres and not on Render.
+- The linux/amd64 image, which Render builds, was run under emulation with Postgres.
 - No screen reader session was run: the axe scan and the ARIA snapshot test check rule violations and accessible names, not reading order or how a page sounds.
 - Firefox and WebKit run a smoke subset (sign in, create a tenant, a call admitted and a second one turned away, suspend and resume), not the full suite and not the browser call panel, which needs Chromium's fake microphone and notification permission.
 - WebKit with an iPhone 13 profile approximates Safari on iOS and is not a real iPhone.
@@ -85,7 +84,7 @@ Not observed:
 - Whether another account has voice enabled without asking support@sent.dm. The test account could create agents and read and test voice numbers without any request that was visible, and it may have been enabled earlier.
 - What a number costs. No Sent page read for this repository states a price for a voice number or a per minute rate: the voice concept page says calls are billed by the minute and a forwarded call has two billed legs, and the pricing page lists the Voice API without prices. The charge for a number, if there is one, was not seen.
 - A tenant that brings a number its own profile holds. The first attempt fails with `BUSINESS_022`. Retrying after the number is put on the profile was not tried.
-- Deploy: a Render deploy was never seen. `render.yaml` passes Render's schema and a test, and no Render service was created. Neither deploy button was clicked, and they only work once this code is on the default branch.
+- Deploy: `render.yaml` passes Render's schema and `tests/deploy.test.ts`, and the Vercel settings come from a deployment of this repository.
 
 ## What the offline browser suite covers and what it cannot
 

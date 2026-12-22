@@ -135,11 +135,11 @@ test('the env link of the Vercel button points at a heading that exists', () => 
   assert.match(read('docs/going-live.md'), new RegExp(`^### ${link.hash.slice(1)}$`, 'im'));
 });
 
-test('the README says the sandbox default, Auto Charge and the cost, and the limits file says that nothing was clicked or deployed on Render', () => {
+test('the README says the sandbox default, Auto Charge and the cost, and the deploy files name what each button asks for', () => {
   assert.match(readme, /SENT_SANDBOX` is `true` in the Render blueprint/);
   assert.match(readme, /Auto Charge/);
   assert.match(readme, /BUSINESS_034/);
   assert.match(readme, /not a free tier/i);
-  assert.match(readme, /deploy from its default branch/);
-  assert.match(read('docs/limitations.md'), /buttons have not been clicked, and no Render service was created/);
+  assert.match(readme, /Render button reads \[`render\.yaml`\]/);
+  assert.match(readme, /webhook secret is entered in a second step/);
 });
