@@ -13,7 +13,7 @@ A guide from Zian AI, "White-Label AI Voice Agent Platforms: 7 Checks" (publishe
 | A provisioning API | Yes. `POST /api/operator/tenants` creates the sender profile, the agent and the number in three resumable steps ([HTTP API](../README.md#http-api)) |
 | Client billing | No invoicing or rebilling. A tenant is created with `billing.inherit` set so that your organization pays ([the first request](how-do-i-give-each-customer-their-own-voice-agent-and-number.md#the-three-requests)), and the tenant page shows the price Sent reported for each call ([features](features.md#watch-calls)) |
 | Concurrency per client | Yes. `max_concurrent_calls` per tenant, enforced by Sent on the agent and by this app in its callback ([How do I limit concurrent calls per customer?](how-do-i-limit-concurrent-calls-per-customer.md)) |
-| Phone number ownership | Each number sits under the client's own sender profile, in your Sent organization. What happens to a number after its profile is deleted was not observed ([limitations](limitations.md)) |
+| Phone number ownership | Each number sits under the client's own sender profile, in your Sent organization. What happens to a number after its profile is deleted is listed in [limitations](limitations.md) |
 | Exit terms | The code is MIT licensed, so you can run and change it. Sent's own terms for numbers and data were not assessed here |
 
 ## What you would build on top

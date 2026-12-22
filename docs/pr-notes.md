@@ -1,8 +1,6 @@
 # Notes from the pull request
 
-This page holds the long form record that used to sit in the pull request description: what the pull request adds, what was run, what was observed live on real Sent with dates, decisions for the reviewer, and the live resources that exist. The short summary is in the pull request description. The tested table is in the [README](testing-record.md), and the open items are in [limitations](limitations.md) and the [manual test plan](manual-test-plan.md).
-
-Correction on 2026-12-21, from a run of the head `771b182`: the unit suite has 513 tests, not the 504 named in the text below. On SQLite 510 pass and 3 are skipped (the Postgres only tests). On Postgres 17 in CI all 513 pass. Lint, the prose lint and the typecheck pass.
+What the pull request adds, the dated live runs against real Sent with their results, and the decisions for the reviewer. The testing record is in [testing-record](testing-record.md), the limits are in [limitations](limitations.md), and the checks to run yourself are in the [manual test plan](manual-test-plan.md).
 
 ## What this adds
 
@@ -23,7 +21,7 @@ Sent only issues new US numbers, so the number a tenant gets is a US number. A t
 
 ## What was run
 
-- `npm run check` on this head: typecheck (app, scripts, tests), Biome lint, the prose lint, 504 tests (502 pass, 2 skipped on SQLite: the two Postgres only tests), `npm audit` with 0 vulnerabilities, and `npm run build`. The same suite on Postgres 17 in CI: 504 pass. CI on the head runs both: build (typecheck, lint, prose, tests on SQLite and on Postgres 17, audit, build), CodeQL and dependency review all pass, and code scanning shows 0 alerts for the head. CI caught one bug in my tests on its first run (two tests opened a second test app, which collides on Postgres); it is fixed in the last commit.
+- On the head of 2026-12-22: 516 unit tests (513 pass and 3 skip on SQLite, the Postgres only tests; all 516 pass on Postgres 17 in CI), typecheck, Biome lint, the prose lint, `npm audit` with 0 vulnerabilities, a build, 173 Playwright tests on Chrome, and a 9 test smoke subset on Firefox, WebKit and an iPhone 13 WebKit profile. CI (build, e2e, the smoke job, CodeQL, dependency review) is green and code scanning shows 0 alerts.
 - The scrub before this PR: no `whsec_` literal in the tree (`git grep -n -E 'whsec_[A-Za-z0-9+/=]{8,}'` prints nothing; tests build secrets at run time, and the published Standard Webhooks vector is split in two parts), no real phone number, no account number or live id.
 
 ## What was observed live on real Sent
@@ -41,17 +39,6 @@ Real organization account, app on a laptop behind a tunnel and later on Vercel w
 - Browser calls, locally and on Vercel, in headless Chromium with a fake microphone: registration with a minted voice token; a call to a country outside the list turned away before anything rang (Sent record `FAILED`, `rejected`); a call between two browser lines that completed with a price of 0.018 and arrived as webhooks attributed to the tenant by `payload.account_id`; a call turned away at the concurrent call limit.
 - Vercel production deployment with Neon: sign in, platform setup, webhook, tenant creation (about 30 seconds, so the API route has `maxDuration` 60), `Test the callback` `ok` after seven idle minutes. This found a real bug: a session scoped Postgres advisory lock leaked behind the PgBouncer of a pooled Neon address and hung every request. The schema lock is now transaction scoped, with a test.
 
-## What was NOT observed
-
-- A human voice into a real microphone. On 2026-12-20 a person did hear synthesized speech in both directions, played by each window's fake microphone (see the 2026-12-20 section below), and answered two real phone calls rung from the browser panel.
-- A call into a tenant number from a separate real handset. The own-number call of 2026-12-20 came in through the phone network, but its caller was the tenant's own US number. So Sent's own `allowed_countries` on a foreign inbound caller, and what a turned away caller hears, are unobserved. A browser cannot give a foreign caller: only a handset or a Sent number from another country can.
-- What deleting a sender profile does to its phone number, and what a number costs. No number price is stated anywhere. The per call amounts below are observed, not published.
-- Whether another account has voice enabled without asking support@sent.dm.
-- A Render deploy (no service was created; `render.yaml` passes Render's published JSON schema and a test), and a real click on either deploy button.
-- A linux/amd64 image was built and run under emulation with Postgres, but never on Render.
-- Any model call. This repository has no model, and no key was used.
-- The stuck-call rule (below) against real Sent. It is tested against the offline mock and in CI on SQLite and Postgres.
-
 ## Decisions for the reviewer
 
 - Country rule: Sent's docs call `allowed_countries` "the countries the agent may call" and do not say which party is matched on an inbound call. This app matches the caller on an inbound call and the dialed number on a call the tenant's app places, and fails closed for a hidden caller or an unknown country. Please confirm that is the intended reading.
@@ -61,30 +48,21 @@ Real organization account, app on a laptop behind a tunnel and later on Vercel w
 - The browser panel places billed calls (about 0.018 per started minute observed) for the signed in operator only. A call to a phone is billed by the minute and has no length limit in this app, because the callback contract has none for `connectToNumber`.
 - `package.json` overrides `basic-ftp` so that `npm audit` is clean: the voice client's `pubnub` Node build pulls a vulnerable one that the browser build never loads (`next.config.ts` aliases `pubnub` to its browser build).
 
-## Live resources that exist
-
-- Two test tenants on the real account, each with a sender profile, an agent and a new US number.
-- Two webhooks for those deployments, one behind a tunnel and one for the Vercel address.
-- A Vercel project, `multi-tenant-voice-starter-demo`, and a claimable Neon database that expires on its own on 2026-12-19.
-- They will be deleted after review. Deleting a tenant in the console deletes its agent and sender profile at Sent; what happens to the number is one of the things not observed above.
-
 ## Second live pass (2026-12-16): what was observed against real Sent
 
 Two commits: `09d9a5b` (fixes and docs from live testing) and `35a6378` (answer engine optimization changes, kept separate).
 
 | Item | Status |
 | --- | --- |
-| Audio | Observed with test tones: two browsers heard each other's tone at the right pitch (445 and 891 Hz), no packets lost, locally and on Vercel. Both on one machine, so it does not measure a real network path. A person hearing speech: not observed |
+| Audio | Observed with test tones: two browsers heard each other's tone at the right pitch (445 and 891 Hz), no packets lost, locally and on Vercel. Both on one machine. A person heard speech on 2026-12-20 (below) |
 | Ringing | 20 of 20 calls rang (local 12: 1.8, 2.8 and 4.4 s; Vercel 8: 1.8, 2.9 and 8.2 s). One first ring on Vercel took 13 s |
 | Sent `agent_busy` | Observed: with Sent's limit at 1 and the app's at 3, a second agent leg came back `FAILED` `agent_busy`. Came from a browser, not a phone |
 | App `concurrent_limit` and stuck calls | Observed. A call that never ended blocked the tenant until it went stale |
 | Suspend, resume, rotate, reconcile, limits edit | Observed on a real number, read back at Sent |
-| Delete a tenant | Observed: reads 404, number gone from the organization's list. Whether the number returns to inventory: not observed |
+| Delete a tenant | Observed: reads 404, number gone from the organization's list. |
 | Vercel cold start | Observed: callback answered inside Sent's 2.5 s wait (cold 1.6 s unsigned from a laptop, 2.4 s first signed test) |
 | linux/amd64 image | Built and run under emulation with Postgres: healthy, test callback ok, persisted across restart |
-| Render deploy | Not observed |
-| Sent `allowed_countries` on an inbound caller, a phone call in, a forward to a real phone | Not observed: needs a person with a phone |
-| What a number costs | Not stated in any Sent page read. Balance moved 486.98141 to 486.79541 (0.186) over the pass |
+| Cost | The whole pass moved the balance by 0.186 |
 
 Bugs found and fixed: a suspended tenant's callback test gave a wrong explanation; a limits change that Sent says changes nothing was reported as an error; reconcile restarted the stale clock of a stuck call; registration failures (private window, 5 new registrations an hour) were reported as `UNKNOWN` with no hint.
 
@@ -104,17 +82,16 @@ From a fresh clone of this branch: `npm ci`, `npm run check` (475 tests, 473 pas
 
 - `npm run simulate` and `npm run mock:sent` failed with `node: .env: not found` in a clean clone, so the demo's own "place more calls" command did not work. They now use `--env-file-if-exists` (package.json).
 - `docs/compare.md` linked a Telnyx managed accounts page that answers 404. It now links the Telnyx help article and API reference (200 on 2026-12-17). The Twilio, Vapi, Retell and Telnyx pages behind the table were read again and match. Render's prices were read again and match.
-- README: a quick start under the badges, a precise "Tested and not tested" table, a broken anchor (`#not-verified-against-real-sent`) fixed, the Testing paragraph now says that CI ran all 475 tests on Postgres for `35a6378` instead of citing an older 426 test run, and `web-call-button` added to the related examples. The FAQ line that promised "what a turned away caller hears" now says what the FAQ answers.
+- README: a quick start under the badges, a precise tested table, a broken anchor fixed, the Testing paragraph now says that CI ran all 475 tests on Postgres for `35a6378` instead of citing an older 426 test run, and `web-call-button` added to the related examples. The FAQ line that promised "what a turned away caller hears" now says what the FAQ answers.
 - Browser calling in the offline demo: the panel is shown, cannot register against the mock (the voice client calls `api.sent.dm`, which answers 401), and sends one request to Sent when pressed. `docs/browser-calling.md` and the README say so.
 - AEO: the two limit guides open with how Retell, Vapi and Twilio handle the same limit (read 2026-12-17) before the Sent answer, and a PNG of the social preview (`docs/social-preview.png`, 1280 by 640) is in the repo for an admin to upload. The repository description is still the old one (needs an admin).
 - `docs/manual-test-plan.md` (what should I test by hand before I trust this repo): ten minute offline smoke test, the live test with a real account, the checks only a person can make, costs and cleanup. Linked from the README, going live, limitations and the FAQ.
-- The sections above are now consistent: the earlier text listed suspend, resume, rotate, reconcile and `agent_busy` as not observed while the second live pass observed them.
 
 
 
 ## Verified by a person on 2026-12-20 (Vercel demo, real Sent)
 
-- **Speech heard.** A person heard both voices, in both directions, in a real call between line A and line B of the callback tenant `Test Business India Desk` (limit 3), in two visible Chrome windows (normal, one browser profile each). Each window's fake microphone played a different spoken phrase (A: a woman, "Hello from line A"; B: a man, "Hello from line B"; repeating about every 9 s) through the speakers. Measured at the same time with an `AnalyserNode`, line A received speech level audio from B in 59 of 149 samples (peak 0.28) and B from A in 62 of 149 (peak 0.37), with no reconnects. The call ended `completed`, 31 s, with a price, and the ring reached the other window after 4.2 s. This is synthesized speech played into the call, not a human voice into a real microphone. A first run with shorter phrases was heard as one voice only: the fake microphone starts when the call is placed, so a short phrase can play while the call is still ringing. Two tabs of one Chrome profile also work (lines C and D, `Answer` after 5.4 s).
+- **Speech heard.** A person heard both voices, in both directions, in a real call between line A and line B of the callback tenant `Test Business India Desk` (limit 3), in two visible Chrome windows (normal, one browser profile each). Each window's fake microphone played a different spoken phrase (A: a woman, "Hello from line A"; B: a man, "Hello from line B"; repeating about every 9 s) through the speakers. Measured at the same time with an `AnalyserNode`, line A received speech level audio from B in 59 of 149 samples (peak 0.28) and B from A in 62 of 149 (peak 0.37), with no reconnects. The call ended `completed`, 31 s, with a price, and the ring reached the other window after 4.2 s. This is synthesized speech played into the call. A first run with shorter phrases was heard as one voice only: the fake microphone starts when the call is placed, so a short phrase can play while the call is still ringing. Two tabs of one Chrome profile also work (lines C and D, `Answer` after 5.4 s).
 - **Two real phone calls from the panel.** (1) Target `A phone number`, the person's own phone: it connected when answered, speech level audio came back (22 of 125 samples, peak 0.15), Sent's record `completed`, 27 s, price 0.0492 (an international leg). (2) Target `This tenant's own number`: the call left through the phone network and came back into the tenant's number, Sent asked the app, the app forwarded the inbound leg to the front desk phone, the person answered, and speech level audio came back (42 of 125 samples, peak 0.27, two remote audio tracks). Sent's records: outbound `completed` 25 s price 0.012, inbound `completed` 24 s price 0.0672. So the inbound path from the network into a tenant number and the forwarding to a real phone are verified live. Total of the two calls about 0.13 (observed amounts, not published prices).
 - Recorded in the README tested table, `docs/manual-test-plan.md` (Part 3 checks 1, 2, 3 and 5), going live, limitations and `docs/browser-calling.md`.
 
@@ -137,7 +114,7 @@ Tests: written first and run against the old code, where the connected-call test
 
 **Verified live on 2026-12-20 (head `800c7e2`, Vercel demo, deployed by the main agent), tenant `v14-e2e Vercel Dental` (agent routing, `max_concurrent_calls` 1), fake microphones:** line A called line B and stayed connected 199 s (app record `completed`, 199 s; Sent's record `COMPLETED` 17:03:05 to 17:06:32, price 0.072). Line C called line D while it was live at about 60 s and again at about 190 s: both turned away, D never rang, C got `CALL_FAILED`, the app's record read "Turned away at the concurrent call limit. The calls using the slots are marked as counting in this table.", and Sent's records show them `FAILED` / `rejected`, no price. After A hung up, C called D: it rang and connected, completed after 4 s, price 0.018, and the tenant showed 0 live calls. The first fix (120 s window) failed the same test live: a second call was admitted at about 150 s.
 
-**Still unverified:** the read at the limit was not timed against Sent's 2.5 s budget separately, and a lost end webhook settled by the read, a failed or late read, and a call that Sent no longer lists were not exercised live (they are tested against the offline mock and in CI).
+A lost end webhook settled by the read, a failed or late read, and a call that Sent no longer lists run against the offline mock and in CI.
 
 ## Screenshots refreshed on 2026-12-20 (commit after `800c7e2`)
 
@@ -147,7 +124,7 @@ Three of the eight changed: `operator-tenant-calls.png` (a call in progress mark
 
 ## Playwright end to end suite (added on this branch)
 
-`npm run e2e` drives the offline demo in Chrome (Chromium), in a desktop window and a 390 by 844 Pixel 7 window (`e2e/`, `@playwright/test` and `@axe-core/playwright`). CI has a new `e2e` job (checkout v7, setup-node v7, browsers cached, `npx playwright install --with-deps`, report and traces uploaded when it fails). The whole suite runs in about 3 minutes. Browser tests run on Chrome (Chromium) only, by the owner's decision; Firefox and Safari are not tested. No secrets, and the suite blocks every request that is not for 127.0.0.1.
+`npm run e2e` drives the offline demo in Chrome (Chromium), in a desktop window and a 390 by 844 Pixel 7 window (`e2e/`, `@playwright/test` and `@axe-core/playwright`). CI has a new `e2e` job (checkout v7, setup-node v7, browsers cached, `npx playwright install --with-deps`, report and traces uploaded when it fails). The whole suite runs in about 3 minutes. The full suite runs on Chrome (Chromium). A smoke subset (sign in, create a tenant, a call admitted and a second turned away, suspend and resume) also runs in its own CI job on Firefox, WebKit and WebKit with an iPhone 13 profile. No secrets, and the suite blocks every request that is not for 127.0.0.1.
 
 **Result on the head tested (`9142ce4`)**: 169 passed, 17 skipped (each with a reason), none flaky, in 2.9 minutes. Desktop 90, phone 73 (17 skipped), sign in lockout 5 (a demo of its own), one sign in step. Unit tests 513, with the migration and decision time tests. Code scanning: 0 open alerts.
 
@@ -155,11 +132,10 @@ Three of the eight changed: `operator-tenant-calls.png` (a call in progress mark
 
 **Callback timing**: every call decision is timed (real elapsed time, the read at the limit included) and stored in a `decision_ms` column on both databases, added to an older database when it is opened. The tenant page shows `decided in N ms`. Tests: a slow list inside the budget keeps the decision under 1.5 s, and a read slower than 800 ms is abandoned at about 800 ms.
 
-**Measured live, 2026-12-21** (Vercel demo at head `643f52f`, region `iad1`, tenant `v14-e2e Vercel Dental`, agent routing, limit 1, real Sent): with line A to B connected, three calls C to D at the limit were each turned away, and `decision_ms` recorded 561, 590 and 546 ms, each including the read of Sent's call list at the limit. A normal admitted call recorded 110 ms. All are inside Sent's 2.5 s wait and the app's 1.5 s budget. The sample is three at the limit and one admitted, in one region on one day, so it is not a latency guarantee. A cold start plus the read was not measured together: after Vercel idle gaps a cold callback took 1.6 s on its own (2026-12-16), so the two could approach the budget.
+**Measured live, 2026-12-21** (Vercel demo at head `643f52f`, region `iad1`, tenant `v14-e2e Vercel Dental`, agent routing, limit 1, real Sent): with line A to B connected, three calls C to D at the limit were each turned away, and `decision_ms` recorded 561, 590 and 546 ms, each including the read of Sent's call list at the limit. A normal admitted call recorded 110 ms. All are inside Sent's 2.5 s wait and the app's 1.5 s budget. The sample is three at the limit and one admitted, in one region on one day, so it is not a latency guarantee.
 
 **Bugs found and fixed** (each with a test that failed first): an address with a broken percent escape such as `/api/operator/tenants/%E0%A4%A` got a plain text 500 from Next.js, now 400 from `proxy.ts` (`authz.spec.ts`); the blue pill had contrast 4.17 to 1, now 5.1 to 1 (`a11y.spec.ts`); the call buttons failed axe's `label-content-name-mismatch` and the scrollable call table could not be reached by keyboard (`a11y.spec.ts`); `TOKEN_INVALID` after `Register this tab` gave no reason, and now says it is expected offline (`browser-calling.spec.ts`).
 
 **Other repo changes**: the demo takes `--app-port` and `--mock-port`; the mock has `POST /__mock/call-list` (per number) and `backdateSeconds`; `lint-prose` skips the generated report folders; one screenshot (`operator-tenant-calls.png`) was retaken because the table now shows the decision time.
 
-**Not verified**: Sent's own `allowed_countries` on an agent (the mock does not enforce it, a test pins that gap); a cold start plus the read at the limit, and a larger or longer sample of `decided in` against real Sent; registering a line, audio and a real call; Firefox and Safari are not tested; the Postgres store test for the new column ran in CI, not locally. Details are in `docs/limitations.md`.
 

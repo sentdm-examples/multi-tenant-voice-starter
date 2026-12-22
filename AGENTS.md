@@ -40,7 +40,7 @@ This repository is an open source example: a multi-tenant voice platform starter
 - The mock steers what Sent does: `stuck`, `loseEnd`, `unlisted`, `noAnswerSignal` and `backdateSeconds` on a call, and `POST /__mock/call-list` to make Sent's list of calls fail or answer late for one number (`e2e/support/mock.ts`). Scope a fault to the tenant's number, so tests that run side by side do not see it.
 - The sign in lockout locks every sign in of an app for five minutes, so `auth-lockout.spec.ts` has its own demo (the `auth` project). Never add a wrong password attempt to another spec.
 - The accessibility check (`a11y.spec.ts`) fails on a serious or critical axe violation. No rule is switched off. A fix goes in the CSS or the component, not in the test.
-- Browser tests run on Chrome (Chromium) only, by the owner's decision. Firefox and Safari are not tested, so do not add projects for them. A new spec needs to pass on both projects, or skip with a reason (`test.skip(isMobile, 'why')`).
+- The full browser suite runs on Chrome (Chromium), in a desktop and a phone project. Firefox, WebKit and an iPhone 13 WebKit profile run only `e2e/specs/engines-smoke.spec.ts` (`npm run e2e:engines`), so do not add other specs to them. A new spec needs to pass on both Chrome projects, or skip with a reason (`test.skip(isMobile, 'why')`).
 
 ## Where things are
 

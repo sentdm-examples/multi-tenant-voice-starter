@@ -17,7 +17,10 @@ What this example does not do, and what it did not verify. Read it before you bu
 - Decision time against real Sent was timed once, on 2026-12-21: 561, 590 and 546 ms at the limit and 110 ms for an admitted call.
 - A lost end webhook settled by the read at the limit, a failed read and a call Sent no longer lists are tested against the mock and in CI, not against real Sent.
 - Sent's docs do not say which party `allowed_countries` matches on an inbound call. This app matches the caller, and the mock does not enforce it for agents.
-- Sent does not state what a number costs, and what deleting a sender profile does to its number was not observed.
+- Sent does not state what a number costs, and the per call amounts in the records are observed, not published.
+- What deleting a sender profile does to its number beyond the number leaving the organization's list was not observed, so whether it returns to Sent's inventory is unknown.
+- Audio between two browser lines was measured on one machine, so it does not measure a real network path.
+- No model was called, because this repository has no voice agent runtime.
 - Whether another account has voice enabled without asking support@sent.dm is unknown, because only one test account was used.
 - What a Vercel and Neon deployment costs depends on those plans, and the plans were not checked.
 - The country rule was seen on real Sent: a browser call dialing a number outside the tenant's countries was rejected by the callback and recorded by Sent as `FAILED` with `rejected`, with the reason shown in the console (2026-12-15 and 2026-12-16, scripted headless Chrome).

@@ -22,7 +22,7 @@ The first screen of the form has these fields:
 | Agent address | Optional `wss://` address Sent connects to for each call. Empty means the agent connects in to Sent |
 | Greeting | What an agent says first. A default with the business name is used when empty |
 | Max concurrent calls, allowed countries, max call length | The tenant's [limits](#limits) |
-| Number or area code | A number the tenant's own sender profile holds, or three digits for a new number. A new number is requested from Sent, and what it costs was not checked. Sent refused every request for a new number on the account used for the live check until Auto Charge was turned on |
+| Number or area code | A number the tenant's own sender profile holds, or three digits for a new number. A new number is requested from Sent (Sent does not state the price). Sent refused every request for a new number on the account used for the live check until Auto Charge was turned on |
 | Billing | The organization pays, or the tenant pays first |
 
 ## Limits
@@ -53,7 +53,7 @@ Caller numbers are personal data. The app stores the other party's country and t
 
 Suspend turns calls away at once in this app and then turns the number off at Sent with `PATCH /v3/channels/voice/{number}` and `status: "INACTIVE"`, which also stops calls that would reach the agent. If Sent fails, the tenant stays suspended here and the error says Sent still routes calls. Resume turns the number back on first and lifts the suspension only after Sent accepts it.
 
-Delete turns the number off, unbinds the agent, deletes it, deletes the sender profile and removes the tenant and its calls. Each step treats "already gone" as done, so a delete that Sent refused can be run again. On 2026-12-15 Sent deleted a profile that still held an agent with `204`, and afterwards the profile and its agents answered `404`. What Sent does with the phone number when its profile is deleted was not observed, so check the number in the Sent dashboard afterwards.
+Delete turns the number off, unbinds the agent, deletes it, deletes the sender profile and removes the tenant and its calls. Each step treats "already gone" as done, so a delete that Sent refused can be run again. On 2026-12-15 Sent deleted a profile that still held an agent with `204`, and afterwards the profile and its agents answered `404`. After a delete, check the phone number in the Sent dashboard: [limitations](limitations.md) says what is known about it.
 
 ## Keep the tenant in sync with Sent
 

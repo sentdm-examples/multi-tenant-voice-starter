@@ -61,6 +61,6 @@ Sent counts agent calls per agent. This app counts every call on the tenant's nu
 
 On 2026-12-15 a real agent accepted `limits.max_concurrent_calls` from 1 to 50 and refused 51 and above with `400` ("Must be 1 to 50."), so the account's cap on the value is 50, which is the default of `ACCOUNT_CALL_CAP`. A `PATCH` with a partial `limits` object returned the keys it left out to their defaults, as the docs say, so the app sends all three.
 
-The `agent_busy` behaviour and the account cap with `concurrent_call_limit` on real calls are not verified: they need real calls, and this account could not get a number for a test tenant. Place a few calls over the limit on a test number before you rely on them.
+The `agent_busy` behaviour was seen on real calls on 2026-12-16: with Sent's limit at 1 and the app's at 3, a second agent leg came back `FAILED` with `agent_busy`. The account cap with `concurrent_call_limit` has not been seen on real calls, so place a few calls over the limit on a test number before you rely on it.
 
 See also [How do I restrict calling countries per tenant?](how-do-i-restrict-calling-countries-per-tenant.md) and [features](features.md#limits).

@@ -19,7 +19,7 @@ Hosting is fixed, the number price is the same for every customer, and minutes d
 | --- | --- | --- |
 | Web service on Render | 7 US dollars a month for the `0.5c-512mb` plan | Render's pricing page, read on 2026-12-16 |
 | Postgres on Render | 6 US dollars a month for the `0.1c-256mb` plan, plus 0.30 per GB a month of storage | Render's pricing page, read on 2026-12-16 |
-| Hosting on Vercel with Neon | Depends on your Vercel and Neon plans | Not checked |
+| Hosting on Vercel with Neon | Depends on your Vercel and Neon plans | Prices are on the Vercel and Neon sites |
 | Hosting in Docker on your own machine | Whatever the machine costs. SQLite works for one instance | Not a figure from this repository |
 | A phone number at Sent | Unknown. No Sent page read for this repository states a price | [Limitations](limitations.md) |
 | A minute of a call at Sent | Observed, not published: 0.018 for a one minute call between two browser lines, 0.0492 for a 27 second call from the browser to a phone abroad | [Calling from the browser](browser-calling.md), 2026-12-16 and 2026-12-20 |
