@@ -78,6 +78,28 @@ describe('verification', () => {
     assert.equal((await app.store.getCall(tenant.id, callId))?.price, 0.5);
   });
 
+  test('a version 1 replay with a swapped unsigned event id is still a duplicate, and another body is a new event', async () => {
+    const { number, profileId } = await makeTenant(app);
+    const raw = JSON.stringify(callEvent({ event: 'call.completed', accountId: profileId, callId, number, price: 0.5, duration: 10 }));
+    const send = (eventId: string, bytes = raw) =>
+      app.webhook(
+        new Request('https://voice.example.com/webhooks/sent', {
+          method: 'POST',
+          headers: {
+            'x-webhook-id': 'cfg_1',
+            'x-webhook-event-id': eventId,
+            'x-webhook-timestamp': ts(app),
+            'x-webhook-signature': signPayload(bytes, 'cfg_1', ts(app), WEBHOOK_SECRET),
+          },
+          body: bytes,
+        }),
+      );
+    assert.equal(((await (await send('evt_1')).json()) as { duplicate: boolean }).duplicate, false);
+    assert.equal(((await (await send('evt_swapped')).json()) as { duplicate: boolean }).duplicate, true);
+    const later = JSON.stringify(callEvent({ event: 'call.completed', accountId: profileId, callId, number, price: 0.9, duration: 12 }));
+    assert.equal(((await (await send('evt_1', later)).json()) as { duplicate: boolean }).duplicate, false);
+  });
+
   test('during a secret rotation a delivery signed with either secret is accepted', async () => {
     const rotating = await createTestApp({ webhookSecrets: [OLD_SECRET, WEBHOOK_SECRET] });
     const { number, profileId } = await makeTenant(rotating);

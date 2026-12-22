@@ -19,7 +19,7 @@ Tests in `tests/isolation.test.ts` run these cases, and `tests/store.test.ts` co
 
 - Callback questions and webhooks are checked with HMAC-SHA256 over the exact bytes received, compared in constant time, with a five minute replay window. A body that was parsed and re-serialized fails.
 - A wrong signature and an unknown number get the same `401` body.
-- The webhook accepts the Standard Webhooks headers and the version 1 `X-Webhook` headers. A version 1 delivery without an event id is refused, because there would be nothing to deduplicate on.
+- The webhook accepts the Standard Webhooks headers and the version 1 `X-Webhook` headers. A version 1 delivery without an `X-Webhook-Event-ID` header is refused, but that header is not signed, so it is not used to deduplicate: the event id is a SHA-256 over the signed id, the timestamp and the raw body, which the signature covers. Swapping the header on a captured delivery does not make it count twice.
 - Several webhook secrets can be configured at once for a rotation.
 
 ## Secrets

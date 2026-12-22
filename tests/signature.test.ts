@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { callbackHeaders, REPLAY_WINDOW_SECONDS, signPayload, verifySignature, webhookHeaders } from '../src/signature';
+import { callbackHeaders, REPLAY_WINDOW_SECONDS, signedEventId, signPayload, verifySignature, webhookHeaders } from '../src/signature';
 
 const SECRET = `whsec_${Buffer.from('0123456789abcdef0123456789abcdef').toString('base64')}`;
 const OTHER = `whsec_${Buffer.from('ffffffffffffffffffffffffffffffff').toString('base64')}`;
@@ -74,18 +74,36 @@ test('only the first ten signatures are tried', () => {
 });
 
 test('version 2 webhook headers are read, and the signed id is the event id', () => {
-  const found = webhookHeaders(new Headers({ 'webhook-id': 'msg_9', 'webhook-timestamp': '1', 'webhook-signature': 'v1,x' }));
+  const found = webhookHeaders(new Headers({ 'webhook-id': 'msg_9', 'webhook-timestamp': '1', 'webhook-signature': 'v1,x' }), body);
   assert.deepEqual(found, { signedId: 'msg_9', timestamp: '1', signature: 'v1,x', eventId: 'msg_9' });
 });
 
-test('version 1 webhook headers sign over the webhook id and deduplicate on the event id', () => {
-  const found = webhookHeaders(new Headers({ 'x-webhook-id': 'cfg_1', 'x-webhook-event-id': 'evt_1', 'x-webhook-timestamp': '1', 'x-webhook-signature': 'v1,x' }));
-  assert.deepEqual(found, { signedId: 'cfg_1', timestamp: '1', signature: 'v1,x', eventId: 'evt_1' });
+test('version 1 webhook headers sign over the webhook id, and the event id is derived from the signed fields', () => {
+  const v1 = { 'x-webhook-id': 'cfg_1', 'x-webhook-event-id': 'evt_1', 'x-webhook-timestamp': '1', 'x-webhook-signature': 'v1,x' };
+  const found = webhookHeaders(new Headers(v1), body);
+  assert.deepEqual(found, { signedId: 'cfg_1', timestamp: '1', signature: 'v1,x', eventId: signedEventId('cfg_1', '1', body) });
+  assert.match(found?.eventId ?? '', /^v1:[0-9a-f]{64}$/);
+});
+
+test('a version 1 event id does not change when the unsigned event id header or the signature header is swapped', () => {
+  const signature = signPayload(body, 'cfg_1', '1', SECRET);
+  const first = webhookHeaders(new Headers({ 'x-webhook-id': 'cfg_1', 'x-webhook-event-id': 'evt_1', 'x-webhook-timestamp': '1', 'x-webhook-signature': signature }), body);
+  const swapped = webhookHeaders(new Headers({ 'x-webhook-id': 'cfg_1', 'x-webhook-event-id': 'evt_other', 'x-webhook-timestamp': '1', 'x-webhook-signature': `v1,AAAA ${signature}` }), body);
+  assert.equal(first?.eventId, swapped?.eventId);
+});
+
+test('a version 1 event id differs for another body, another timestamp or another signed id', () => {
+  const at = (bytes: Buffer, id = 'cfg_1', timestamp = '1') =>
+    webhookHeaders(new Headers({ 'x-webhook-id': id, 'x-webhook-event-id': 'evt_1', 'x-webhook-timestamp': timestamp, 'x-webhook-signature': 'v1,x' }), bytes)?.eventId;
+  const base = at(body);
+  assert.notEqual(at(Buffer.from('{"field":"call","event":"call.failed"}')), base);
+  assert.notEqual(at(body, 'cfg_1', '2'), base);
+  assert.notEqual(at(body, 'cfg_2'), base);
 });
 
 test('version 1 headers without an event id are refused, because there would be nothing to deduplicate on', () => {
-  assert.equal(webhookHeaders(new Headers({ 'x-webhook-id': 'cfg_1', 'x-webhook-timestamp': '1', 'x-webhook-signature': 'v1,x' })), null);
-  assert.equal(webhookHeaders(new Headers()), null);
+  assert.equal(webhookHeaders(new Headers({ 'x-webhook-id': 'cfg_1', 'x-webhook-timestamp': '1', 'x-webhook-signature': 'v1,x' }), body), null);
+  assert.equal(webhookHeaders(new Headers(), body), null);
 });
 
 test('callback headers are the X-Webhook headers without an event id', () => {

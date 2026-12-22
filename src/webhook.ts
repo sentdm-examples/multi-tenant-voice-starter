@@ -27,7 +27,7 @@ export function createWebhook(deps: WebhookDeps): (req: Request) => Promise<Resp
       if (err instanceof HttpError) return json({ error: err.message }, err.status);
       throw err;
     }
-    const headers = webhookHeaders(req.headers);
+    const headers = webhookHeaders(req.headers, raw);
     if (!headers) return json({ error: 'The signature headers are missing.' }, 400);
     if (!verifySignature(raw, headers, config.webhookSecrets, now() / 1000)) return json({ error: 'Invalid signature' }, 401);
 
