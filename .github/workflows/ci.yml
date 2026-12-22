@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: platform_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d platform_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run lint:prose
+      - name: Tests on SQLite
+        run: npm test
+      - name: Tests on Postgres
+        run: npm test
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/platform_test
+      - run: npm run audit:deps
+      - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Cache the Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install the browsers and their system packages
+        run: npx playwright install --with-deps chromium
+      # Builds the app, starts the offline demo (no secrets, no network call to Sent) and runs the browser suite on Chrome (Chromium): a desktop window and a phone sized window.
+      - name: Browser suite
+        run: npm run e2e
+      - name: Keep the report and the traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            e2e/report
+            e2e/test-results
+          retention-days: 14
+
+  # Firefox and WebKit run a short smoke subset (e2e/specs/engines-smoke.spec.ts): sign in, create a tenant, a call admitted and a second one
+  # turned away, suspend and resume. WebKit also runs with the iPhone 13 profile, which approximates Safari on iOS and is not a real iPhone.
+  # No retries: a failure fails the job. Chromium is installed too because the sign in step that stores the session cookie runs in it.
+  e2e-engines:
+    name: e2e (firefox and webkit smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Cache the Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-engines-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install the browsers and their system packages
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Smoke subset on Firefox, WebKit and WebKit with an iPhone 13 profile
+        run: npm run e2e:engines
+      - name: Keep the report and the traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-engines-report
+          path: |
+            e2e/report
+            e2e/test-results
+          retention-days: 14

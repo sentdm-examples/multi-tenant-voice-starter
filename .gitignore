@@ -1,0 +1,16 @@
+*.tsbuildinfo
+.env
+.next
+.DS_Store
+CLAUDE.md
+coverage
+data
+dist
+next-env.d.ts
+node_modules
+.env.*
+!.env.example
+.vercel
+e2e/.auth
+e2e/test-results
+e2e/report
