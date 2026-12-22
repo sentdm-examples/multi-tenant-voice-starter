@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export const REPLAY_WINDOW_SECONDS = 300;
 const MAX_CANDIDATES = 10;
@@ -13,14 +13,22 @@ export interface SignatureHeaders {
 const read = (headers: Headers, name: string) => headers.get(name)?.trim() ?? '';
 
 // The Standard Webhooks headers of a version 2 webhook, or the X-Webhook headers of a version 1 webhook.
-// `eventId` is what to deduplicate on: webhook-id on version 2, X-Webhook-Event-ID on version 1.
-export function webhookHeaders(headers: Headers): (SignatureHeaders & { eventId: string }) | null {
+// `eventId` is what to deduplicate on. On version 2 it is webhook-id, which the signature covers. On version 1 the X-Webhook-Event-ID
+// header is not signed, so anyone who holds a captured delivery could change it and have the same event counted again. The id is
+// built from what the signature does cover instead: the signed id, the timestamp and a SHA-256 of the raw body. The header only has
+// to be present. The signature header is left out because it may hold several `v1,` values and none of those extra values is signed.
+export function webhookHeaders(headers: Headers, rawBody: Buffer): (SignatureHeaders & { eventId: string }) | null {
   const v2 = { signedId: read(headers, 'webhook-id'), timestamp: read(headers, 'webhook-timestamp'), signature: read(headers, 'webhook-signature') };
   if (v2.signedId && v2.timestamp && v2.signature) return { ...v2, eventId: v2.signedId };
   const v1 = { signedId: read(headers, 'x-webhook-id'), timestamp: read(headers, 'x-webhook-timestamp'), signature: read(headers, 'x-webhook-signature') };
-  const eventId = read(headers, 'x-webhook-event-id');
-  if (v1.signedId && v1.timestamp && v1.signature && eventId) return { ...v1, eventId };
+  if (v1.signedId && v1.timestamp && v1.signature && read(headers, 'x-webhook-event-id')) return { ...v1, eventId: signedEventId(v1.signedId, v1.timestamp, rawBody) };
   return null;
+}
+
+// The dedupe id of a version 1 delivery, derived from the signed id, the timestamp and the raw body, which is what the HMAC covers.
+export function signedEventId(signedId: string, timestamp: string, rawBody: Buffer): string {
+  const bodyHash = createHash('sha256').update(rawBody).digest('hex');
+  return `v1:${createHash('sha256').update(`${signedId}\n${timestamp}\n${bodyHash}`).digest('hex')}`;
 }
 
 // The headers of a question Sent posts to a voice number's callback URL.

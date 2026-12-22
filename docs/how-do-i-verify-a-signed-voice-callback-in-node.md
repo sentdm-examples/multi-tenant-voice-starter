@@ -8,7 +8,7 @@ Compute HMAC-SHA256 over `{webhook id}.{timestamp}.{raw body}` with the base64 d
 | --- | --- | --- | --- |
 | A question Sent posts to a number's callback URL | `X-Webhook-ID` | `X-Webhook-Timestamp` | `X-Webhook-Signature` |
 | A `call.*` webhook, version 2 | `webhook-id` | `webhook-timestamp` | `webhook-signature` |
-| A `call.*` webhook, version 1 | `X-Webhook-ID` | `X-Webhook-Timestamp` | `X-Webhook-Signature`, and `X-Webhook-Event-ID` to deduplicate on |
+| A `call.*` webhook, version 1 | `X-Webhook-ID` | `X-Webhook-Timestamp` | `X-Webhook-Signature`. Deduplicate on a SHA-256 of the webhook id, the timestamp and the raw body, because `X-Webhook-Event-ID` is not signed |
 
 The signature header can hold several `v1,` values separated by spaces. One match is enough.
 

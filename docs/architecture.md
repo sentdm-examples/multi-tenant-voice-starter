@@ -53,7 +53,7 @@ The callback decides when a call starts. Only the webhooks say when it ends. [`s
 
 For each delivery the handler:
 
-1. Verifies the Standard Webhooks signature (`webhook-id`, `webhook-timestamp`, `webhook-signature`) against every secret in `SENT_DM_WEBHOOK_SECRET`. Version 1 headers are accepted too.
+1. Verifies the Standard Webhooks signature (`webhook-id`, `webhook-timestamp`, `webhook-signature`) against every secret in `SENT_DM_WEBHOOK_SECRET`. Version 1 headers are accepted too, and their event id is derived from the signed fields.
 2. Maps `payload.account_id` to a tenant. An event for a profile no tenant owns is kept in a bounded table and answered `200`.
 3. Checks that `payload.number` is the tenant's own number. An event that names one tenant's profile and another tenant's number is applied to neither.
 4. Calls `applyCallEvent`, which records the event id and applies the event in one transaction. A second delivery of the same event id changes nothing.
