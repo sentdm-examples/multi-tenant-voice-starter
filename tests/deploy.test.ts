@@ -91,7 +91,9 @@ test('the Dockerfile makes /app readable for the node user, because COPY keeps t
   assert.ok(docker.indexOf('chmod -R a+rX /app') > docker.lastIndexOf('COPY --from=build'), 'the chmod has to come after the last COPY');
 });
 
-test('vercel.json has no framework or functions key, which Vercel refuses next to the services it reads from render.yaml', () => {
+// The demo project deployed with this file as it is (project preset Next.js). A deploy with a framework key failed on 2026-12-16 with the
+// services error, and a project linked next to render.yaml can get the services preset: see the Vercel section of docs/going-live.md.
+test('vercel.json has no framework or functions key and keeps the region', () => {
   const vercel = JSON.parse(read('vercel.json')) as Record<string, unknown>;
   assert.ok(existsSync(new URL('../render.yaml', import.meta.url)));
   assert.equal('framework' in vercel, false);
