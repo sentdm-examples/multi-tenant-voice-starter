@@ -22,13 +22,13 @@ git clone https://github.com/sentdm-examples/multi-tenant-voice-starter.git
 cd multi-tenant-voice-starter && npm install && npm run demo
 ```
 
-The demo starts an offline stand in for Sent, creates three fictional tenants and decides nine simulated calls, then prints the operator console address and password. [Tested](#tested) says what was run against real Sent and what only a person with a phone can check, and the [manual test plan](docs/manual-test-plan.md) is the list to run before you trust it.
+The demo starts an offline stand in for Sent, creates three fictional tenants and decides nine simulated calls, then prints the operator console address and password. [Tested](#tested) says what was run, and the [manual test plan](docs/manual-test-plan.md) is the list to run yourself.
 
 <p align="center">
   <img src="docs/demo.gif" alt="A 30 second recording of the offline demo: the operator signs in, creates a tenant, one simulated call is admitted, a second call at the limit is turned away with its reason, then the tenant is suspended and resumed and its secret rotated" width="800">
 </p>
 
-**Who it is for.** You are building a product that runs phone calls or voice agents for many small businesses, such as an AI receptionist per dental practice, a call line per gym, or a voice agent per agency client, and each customer needs its own number, its own concurrent call limit, its own country list and its own call history. If you have built this with Twilio subaccounts, Vapi, Retell or Telnyx, [compare](docs/compare.md) lists what each platform documents for per customer limits, with sources and dates. This example is the voice sibling of [multi-tenant-messaging-starter](https://github.com/sentdm-examples/multi-tenant-messaging-starter), which does the same for texts. It has no voice agent runtime and no customer portal; [limitations](docs/limitations.md) says what was and was not run against real Sent.
+**Who it is for.** You are building a product that runs phone calls or voice agents for many small businesses, such as an AI receptionist per dental practice, a call line per gym, or a voice agent per agency client, and each customer needs its own number, its own concurrent call limit, its own country list and its own call history. If you have built this with Twilio subaccounts, Vapi, Retell or Telnyx, [compare](docs/compare.md) lists what each platform documents for per customer limits, with sources and dates. This example is the voice sibling of [multi-tenant-messaging-starter](https://github.com/sentdm-examples/multi-tenant-messaging-starter), which does the same for texts. It has no voice agent runtime and no customer portal; [limitations](docs/limitations.md) lists what it leaves out.
 
 Looking for: a multi-tenant voice agent platform starter, one phone number and agent per customer, per customer concurrent call limits, per tenant country restrictions, a Sent voice callback handler with signature verification, idempotent call webhooks. Start with [How do I give each customer their own voice agent and phone number?](docs/how-do-i-give-each-customer-their-own-voice-agent-and-number.md), [How do I limit concurrent calls per customer?](docs/how-do-i-limit-concurrent-calls-per-customer.md) and [How do I restrict calling countries per tenant?](docs/how-do-i-restrict-calling-countries-per-tenant.md) Then [How do I verify a signed voice callback in Node?](docs/how-do-i-verify-a-signed-voice-callback-in-node.md), [How do I handle duplicate call webhooks?](docs/how-do-i-handle-duplicate-call-webhooks.md) and [How do I place a call from the browser as a customer's number?](docs/how-do-i-place-a-call-from-the-browser-as-a-customers-number.md)
 
@@ -104,12 +104,12 @@ npm run setup:webhook -- https://your-public-url --write-env
 ## Tested
 
 - Unit tests: 516, of which 513 pass and 3 skip on SQLite, and all 516 pass on Postgres 17 in CI. Lint, the prose lint, the typecheck and `npm audit` run on every push.
-- Browser suite: 173 Playwright tests pass in Chrome against the offline demo (17 skipped, 3.1 minutes), including an automated axe scan of every main page at desktop and phone width and an ARIA snapshot of the tenant page. That is not a screen reader session.
-- Other engines: a 9 test smoke subset passes in CI on Firefox, WebKit and WebKit with an iPhone 13 profile (job `e2e (firefox and webkit smoke)`). WebKit with an iPhone viewport approximates Safari on iOS and is not a real iPhone.
+- Browser suite: 173 Playwright tests pass in Chrome against the offline demo (17 skipped, 3.1 minutes), including an automated axe scan of every main page at desktop and phone width and an ARIA snapshot test of the tenant page.
+- Other engines: a 9 test smoke subset passes in CI on Firefox, WebKit and WebKit with an iPhone 13 profile (job `e2e (firefox and webkit smoke)`). The iPhone 13 profile approximates Safari on iOS.
 - Real Sent, 2026-12-15 and 2026-12-16, scripted with headless Chrome: tenant lifecycle, signed callback and webhook, browser calls turned away by country and by limit.
 - Real Sent, 2026-12-20, with the owner: two Chrome windows heard both voices (speech played by fake microphones) and two real phone calls were answered. The stuck call rule was verified live that day.
 - Real Sent, 2026-12-21: decisions at the limit took 561, 590 and 546 ms, and an admitted call 110 ms.
-- CI jobs build, e2e, CodeQL and dependency review are green, and code scanning has 0 open alerts.
+- CI jobs build, e2e, the Firefox and WebKit smoke job, CodeQL and dependency review are green, and code scanning has 0 open alerts.
 
 Every run, date, count and cost is in [docs/testing-record.md](docs/testing-record.md).
 
@@ -117,7 +117,7 @@ Every run, date, count and cost is in [docs/testing-record.md](docs/testing-reco
 
 No phone? The tenant page has a `Call from the browser` panel that places a real call as the tenant's number from the operator's browser, with the voice client of Sent (`@sentdm/voice-client`). The server mints a short lived token for the signed in operator and the tenant's number, so the call is asked about on the tenant's callback and decided by the same limits. Two tabs can call each other, a call to a country outside the list is turned away, and a second call over the limit is turned away as busy. It needs `https://` or `http://localhost`.
 
-Checked on 2026-12-16 against the real account, locally and on Vercel, with headless Chromium and a fake microphone: registration, a call turned away for its country, a call between two lines that completed with a price, and a call turned away at the concurrent call limit, each with its record at Sent and on the tenant page. On 2026-12-20 a person listened to a call between two lines in two visible Chrome windows on the Vercel demo and heard both voices, in both directions. The voices were synthesized speech played by each window's fake microphone, so a real microphone and calls to phones are not verified. [Calling from the browser](docs/browser-calling.md) has what each dial exercises, what it costs and the click by click steps.
+Checked on 2026-12-16 against the real account, locally and on Vercel, with headless Chromium and a fake microphone: registration, a call turned away for its country, a call between two lines that completed with a price, and a call turned away at the concurrent call limit, each with its record at Sent and on the tenant page. On 2026-12-20 a person listened to a call between two lines in two visible Chrome windows on the Vercel demo and heard both voices, in both directions. The voices were synthesized speech played by each window's fake microphone, and the same day two real phone calls were rung from the panel and answered. [Calling from the browser](docs/browser-calling.md) has what each dial exercises, what it costs and the click by click steps.
 
 In `npm run demo` the panel is on the page, but it cannot register: the voice client talks to Sent's own servers, which the offline mock does not stand in for. On 2026-12-17 `Register this tab` against the demo ended with `TOKEN_INVALID`, after the client's token exchange request to `api.sent.dm` answered `401`. That one request leaves the machine when you press the button. Use the panel with a real account.
 
@@ -131,10 +131,10 @@ In `npm run demo` the panel is on the page, but it cannot register: the voice cl
 **`SENT_SANDBOX` is `true` in the Render blueprint, so a first deploy creates nothing at Sent. On Vercel the button asks you to choose it, because the app default is `false`. A new voice number also needs Auto Charge turned on in your Sent account: without it every request for a number answers `403 BUSINESS_034`, and a tenant that fails that way keeps its profile and agent and can be retried.**
 
 - Render gives you an always on Docker service and a managed Postgres database, about 13 US dollars a month at the prices on Render's pricing page on 2026-12-16: 7 for the `0.5c-512mb` web service, 6 for the `0.1c-256mb` database, and 0.30 per GB a month for its storage. It is not a free tier. A free web service sleeps after 15 minutes without traffic and Sent waits 2.5 seconds for the answer to a call, and a free database expires after 30 days. [`render.yaml`](render.yaml) is the blueprint.
-- Vercel gives you the app as functions, with a Neon Postgres database added through the Vercel integration. What it costs depends on your Vercel and Neon plans, which were not checked. [`vercel.json`](vercel.json) holds the region.
+- Vercel gives you the app as functions, with a Neon Postgres database added through the Vercel integration. What it costs depends on your Vercel and Neon plans. [`vercel.json`](vercel.json) holds the region.
 - Docker runs anywhere: one container, with Postgres or a volume for SQLite.
 
-The buttons clone this repository, so they work once this code is on the default branch. **Not observed:** nobody has clicked either button, and a Render deploy was never seen. The blueprint passes Render's published schema with 0 errors and its plans match Render's blueprint docs of 2026-12-16, and the Vercel settings were checked with a real throwaway deploy (see [Vercel](#vercel)).
+The buttons clone this repository, so they deploy from its default branch. The blueprint passes Render's published schema with 0 errors and its plans match Render's blueprint docs of 2026-12-16, and the Vercel settings come from a real throwaway deploy (see [Vercel](#vercel)).
 
 ### The webhook comes second
 
@@ -158,7 +158,7 @@ docker run -p 3000:3000 --env-file .env -v voice-data:/app/data multi-tenant-voi
 
 `--env-file` reads the variables from `.env` without quotes (`npm run init` writes one). The volume keeps the SQLite file in `/app/data`. Leave it out and set `DATABASE_URL` to use Postgres, which is required for more than one instance. The image runs as the `node` user, makes everything under `/app` readable even when the checkout has files that only their owner can read, and checks `/healthz` every 30 seconds. Sent has to reach the app on a public https address, so set `PUBLIC_BASE_URL` to it.
 
-Checked on 2026-12-16 on an arm64 machine, against the offline mock of Sent: an image built from a checkout with 600 file modes served `/operator`, `/sw.js` and the font, a tenant was created and its callback test answered `ok`, simulated calls were decided and their webhooks applied, the process ran as `node` (uid 1000), and a restart kept the tenant, with Postgres 17 in a second container and with a volume for SQLite. The first build from the 600 mode copy left `public/` (the font and `sw.js`) readable by root only, so the `node` user could not have served it. That is why the Dockerfile has the `chmod`. Not run: an amd64 image, which is what Render builds.
+Checked on 2026-12-16 on an arm64 machine, against the offline mock of Sent: an image built from a checkout with 600 file modes served `/operator`, `/sw.js` and the font, a tenant was created and its callback test answered `ok`, simulated calls were decided and their webhooks applied, the process ran as `node` (uid 1000), and a restart kept the tenant, with Postgres 17 in a second container and with a volume for SQLite. The first build from the 600 mode copy left `public/` (the font and `sw.js`) readable by root only, so the `node` user could not have served it. That is why the Dockerfile has the `chmod`.
 
 ### Vercel
 
@@ -343,21 +343,16 @@ No. It creates the agent record and binds the number. The program that talks to 
 
 More answers are in the [FAQ](docs/faq.md): choosing a platform, white label use, cost, signature verification in Node, duplicate and out of order webhooks, why the callback must answer in 2.5 seconds, what happens to a turned away caller, and what to test by hand. [Which of Twilio subaccounts, Vapi, Retell, Telnyx or Sent gives each customer its own number and call limits?](docs/compare.md) is the comparison page.
 
-## Limitations
+## Good to know
 
-- Not tested: a call coming in from a real phone in another country, what a turned away caller hears on a phone, the Render and Vercel buttons, a real screen reader (VoiceOver or NVDA), a real iPhone, a real microphone in a browser window, and a cold start together with the call list read.
-- A lost end webhook, a failed call list read and a call Sent no longer lists are tested against the mock and in CI, not against real Sent.
-- Sent's docs do not say which party `allowed_countries` matches on an inbound call. This app matches the caller, and the mock does not enforce it for agents.
-- Operator console and JSON API only: no tenant portal, one shared operator password and no audit trail.
-- No voice agent runtime, and one number per tenant.
-- The callback routes two shapes: an inbound call rings the tenant's desk, and a call the tenant's app places goes to what it dialed. No menus, recording or conference rooms.
-- A tenant's `max_call_seconds` is enforced by Sent on agent calls only.
-- No per tenant spend limit or call rate limit. The caller's country on an agent call is known only after `Reconcile calls`.
-- With SQLite, run one instance. A lost or changed `SECRETS_KEY` makes every stored callback secret unreadable.
-- Sent does not state what a number costs, and what happens to a number after its sender profile is deleted was not observed.
+- Sent issues new US numbers, so a tenant's new number is a US number. A tenant can also bring a number its sender profile already holds.
+- The console has one operator password and no tenant users. Each tenant has one number.
+- The app routes calls and enforces limits. It has no voice agent runtime: the agent a tenant connects is yours.
+- To go live, set `SENT_SANDBOX=false` and an organization API key, then register the webhook with `npm run setup:webhook` ([going live](docs/going-live.md)).
+- The Render and Vercel buttons deploy from the default branch of this repository.
+- With SQLite, run one instance, and keep `SECRETS_KEY`: a changed key makes the stored callback secrets unreadable.
 
-The full list is in [limitations](docs/limitations.md). What to check by hand before you trust the example is in the [manual test plan](docs/manual-test-plan.md).
-
+The full list of limits is in [docs/limitations.md](docs/limitations.md).
 
 ## Related examples
 

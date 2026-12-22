@@ -4,15 +4,23 @@ What this example does not do, and what it did not verify. Read it before you bu
 
 ## Known limits
 
-Not tested: a call coming in from a real phone in another country (the caller country on an inbound agent call, and Sent's own `allowed_countries` on it), what a turned away caller hears on a phone, the Render and Vercel buttons, a real screen reader (VoiceOver or NVDA was not run), a real iPhone, a real microphone in a browser window, and a cold start together with the call list read at the limit.
-
-The browser walkthroughs were run with Playwright in Chrome, not by a person, apart from 2026-12-20, when the owner listened and answered two phone calls. The full browser suite runs on Chrome (Chromium). Firefox and WebKit run a smoke subset in CI (sign in, create a tenant, a call admitted and a second one turned away, suspend and resume), and WebKit also runs it with an iPhone 13 profile. That approximates Safari on iOS but is not a real iPhone. An automated axe scan (WCAG 2.0 and 2.1, levels A and AA) of the sign in page, dashboard, tenant page, Platform setup, new tenant form and the browser call panel, in the desktop and the phone window, fails the run on any serious or critical violation, and an ARIA snapshot test checks the accessible names and the live call state of the tenant page. This is an automated scan and name check, not a screen reader session: VoiceOver and NVDA were not run, so reading order and how a page sounds are not checked.
-
-- The country rule was seen on real Sent: a browser call dialing a number outside the tenant's countries was rejected by the callback and recorded by Sent as `FAILED` with `rejected`, with the reason shown in the console (2026-12-15 and 2026-12-16, scripted headless Chrome).
-- A lost end webhook settled by the read at the limit, a failed read and a call Sent no longer lists are tested against the mock and in CI, not against real Sent.
+- A call coming in from a real phone in another country has not been run, so Sent's own `allowed_countries` on an inbound caller and the caller country on an inbound agent call are unobserved.
+- What a turned away caller hears on a phone is not recorded, because a browser call fails at once.
+- The Render and Vercel buttons have not been clicked, and no Render service was created: the blueprint passes Render's published schema and a test.
+- The linux/amd64 image, which Render builds, was run under emulation with Postgres and not on Render.
+- No screen reader session was run: the axe scan and the ARIA snapshot test check rule violations and accessible names, not reading order or how a page sounds.
+- Firefox and WebKit run a smoke subset (sign in, create a tenant, a call admitted and a second one turned away, suspend and resume), not the full suite and not the browser call panel, which needs Chromium's fake microphone and notification permission.
+- WebKit with an iPhone 13 profile approximates Safari on iOS and is not a real iPhone.
+- The browser walkthroughs were run with Playwright, not by a person, apart from 2026-12-20, when the owner listened and answered two phone calls.
+- The audio in browser runs came from fake microphones that play speech, so a human voice into a real microphone in a browser window was not run.
+- A cold start together with the call list read at the limit was not measured together. Each was timed alone.
 - Decision time against real Sent was timed once, on 2026-12-21: 561, 590 and 546 ms at the limit and 110 ms for an admitted call.
+- A lost end webhook settled by the read at the limit, a failed read and a call Sent no longer lists are tested against the mock and in CI, not against real Sent.
+- Sent's docs do not say which party `allowed_countries` matches on an inbound call. This app matches the caller, and the mock does not enforce it for agents.
 - Sent does not state what a number costs, and what deleting a sender profile does to its number was not observed.
 - Whether another account has voice enabled without asking support@sent.dm is unknown, because only one test account was used.
+- What a Vercel and Neon deployment costs depends on those plans, and the plans were not checked.
+- The country rule was seen on real Sent: a browser call dialing a number outside the tenant's countries was rejected by the callback and recorded by Sent as `FAILED` with `rejected`, with the reason shown in the console (2026-12-15 and 2026-12-16, scripted headless Chrome).
 - Cost note: this repository places voice calls and sends no text messages. The owner measured about 0.063 US dollars per SMS segment on 2026-12-21, charged each way and for inbound messages too; that figure is not from a run of this repository.
 
 ## What was checked against real Sent
