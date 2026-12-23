@@ -3,7 +3,7 @@
 This page explains how one Sent organization serves many tenants, which part of the app decides what, and where each rule is enforced. The file names are real: every statement here can be checked in the code.
 
 <p align="center">
-  <img src="flow.svg" alt="A caller dials a tenant's number. Sent hands the call to the tenant's voice agent or posts a signed question to the callback endpoint. The callback decides from the store and answers. Signed call webhooks update the live call count. The operator console reads the store and calls the Sent API with the organization key and x-profile-id." width="100%">
+  <picture><source media="(max-width: 600px)" srcset="flow-narrow.svg"><img src="flow.svg" alt="Five blocks joined by arrows: a caller dials a tenant's number, Sent asks your app, your app checks the country and the concurrent call limit, Sent connects the call or turns the caller away, and call events update the operator console." width="100%"></picture>
 </p>
 
 ## One tenant is one sender profile with three things attached
