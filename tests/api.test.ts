@@ -159,11 +159,41 @@ describe('tenants', () => {
     assert.equal((await call(`/api/operator/tenants/${tenant.id}`, { method: 'PATCH', body: { name: 'Renamed' } })).status, 400);
   });
 
+  test('PATCH changes a limit and the desk in one body', async () => {
+    const { tenant } = await makeTenant(app);
+    const { status, body } = await call(`/api/operator/tenants/${tenant.id}`, { method: 'PATCH', body: { maxConcurrentCalls: 4, forwardNumber: '+12125550155' } });
+    assert.equal(status, 200);
+    assert.equal(body.limits.maxConcurrentCalls, 4);
+    assert.equal(body.forwardNumber, '+12125550155');
+  });
+
+  test('a PATCH with one invalid part changes nothing, here or at Sent', async () => {
+    const { tenant } = await makeTenant(app);
+    const path = `/api/operator/tenants/${tenant.id}`;
+    const saved = async () => {
+      const { limits, greeting, forwardNumber } = (await call(path)).body;
+      return { limits, greeting, forwardNumber };
+    };
+    const before = await saved();
+    for (const [body, code] of [
+      [{ maxConcurrentCalls: 4, forwardNumber: 'not a number' }, 'invalid_number'],
+      [{ maxConcurrentCalls: 4, greeting: 'a'.repeat(4097) }, 'invalid_greeting'],
+      [{ maxConcurrentCalls: 0, forwardNumber: '+12125550155' }, 'invalid_max_concurrent_calls'],
+    ] as const) {
+      const refused = await call(path, { method: 'PATCH', body });
+      assert.equal(refused.status, 400, code);
+      assert.equal(refused.body.code, code);
+      assert.deepEqual(await saved(), before, code);
+    }
+    assert.equal(app.sent.ofOp('updateAgent').length, 0);
+  });
+
   test('an unknown tenant is 404 on every route', async () => {
     for (const [method, path] of [['GET', ''], ['GET', '/calls'], ['DELETE', ''], ['POST', '/refresh'], ['POST', '/suspend'], ['POST', '/resume'], ['POST', '/retry'], ['POST', '/reconcile'], ['POST', '/rotate-callback-secret'], ['POST', '/test-callback']] as const) {
       const response = await call(`/api/operator/tenants/nope${path}`, { method, body: method === 'POST' || method === 'DELETE' ? {} : undefined });
       assert.equal(response.status, 404, `${method} ${path}`);
     }
+    assert.equal((await call('/api/operator/tenants/nope', { method: 'PATCH', body: { maxConcurrentCalls: 4 } })).status, 404);
   });
 
   test('calls are listed for the tenant with the reason a call was turned away', async () => {
