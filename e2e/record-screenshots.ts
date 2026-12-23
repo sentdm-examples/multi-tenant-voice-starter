@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
 import { OPERATOR_PASSWORD } from './env';
 
-// Takes the README screenshots from the offline demo: Chromium, a 1280 by 800 viewport at normal density, the visible window and not a full
+// Takes the README screenshots from the offline demo, in the presentation view (`?view=present`, see components/PresentView.tsx): Chromium, a 1280 by 800 viewport at normal density, the visible window and not a full
 // page, with the fictional demo tenants. Nothing leaves this machine. Run it with `npm run screenshots`, which builds the app first. Then
 // compress the files with `npx pngquant` or similar if one is over 200 KB (the checks below say which).
 
@@ -51,7 +51,9 @@ async function main(): Promise<void> {
     await page.getByLabel('Password', { exact: true }).fill(OPERATOR_PASSWORD);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.getByRole('heading', { level: 1, name: 'Tenants' }).waitFor();
+    await page.goto(`${APP}/operator?view=present`);
     await page.getByText('Maple Street Dental').first().waitFor();
+    await page.locator('.present-note').waitFor({ state: 'attached' });
     await scrollTo(page, 'Overview', 70);
     await shot('operator-tenants');
 
@@ -69,6 +71,10 @@ async function main(): Promise<void> {
     await page.getByRole('heading', { level: 1, name: 'Maple Street Dental' }).waitFor();
     await shot('operator-tenant-detail');
 
+    // Harbor Realty answers through this app, so its calls show the caller's country and the reason for each decision.
+    await page.goto(`${APP}/operator`);
+    await page.getByRole('link', { name: /Harbor Realty/ }).first().click();
+    await page.getByRole('heading', { level: 1, name: 'Harbor Realty' }).waitFor();
     await scrollTo(page, 'Limits', 80);
     await shot('operator-tenant-limits');
 

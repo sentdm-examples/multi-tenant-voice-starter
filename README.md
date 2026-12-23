@@ -25,7 +25,7 @@ cd multi-tenant-voice-starter && npm install && npm run demo
 The demo starts an offline stand in for Sent, creates three fictional tenants and decides nine simulated calls, then prints the operator console address and password. [Tested](#tested) says what was run, and the [manual test plan](docs/manual-test-plan.md) is the list to run yourself.
 
 <p align="center">
-  <img src="docs/demo.gif" alt="A 30 second recording of the offline demo: the operator signs in, creates a tenant, one simulated call is admitted, a second call at the limit is turned away with its reason, then the tenant is suspended and resumed and its secret rotated" width="800">
+  <img src="docs/demo.gif" alt="A 30 second recording of the operator console: a tenant called Mumbai Travel Desk is created with India and the United States as allowed countries, a call from India is answered, and a call from the United Kingdom is turned away with its reason" width="800">
 </p>
 
 **Who it is for.** You are building a product that runs phone calls or voice agents for many small businesses, such as an AI receptionist per dental practice, a call line per gym, or a voice agent per agency client, and each customer needs its own number, its own concurrent call limit, its own country list and its own call history. This example is the voice sibling of [multi-tenant-messaging-starter](https://github.com/sentdm-examples/multi-tenant-messaging-starter), which does the same for texts. It has no voice agent runtime and no customer portal; [limitations](docs/limitations.md) lists what it leaves out.
@@ -173,7 +173,7 @@ On 2026-12-16 the app was deployed to a Vercel project with a throwaway Neon dat
   <tr><td width="50%"><img src="docs/screenshots/operator-tenant-calls.png" alt="Recent calls of a tenant: one call turned away because the agent was at its maximum, and two calls in progress marked as counting against the limit" width="100%"><br><sub>A call in progress is marked as counting. A call turned away shows who turned it away and why.</sub></td><td width="50%"><img src="docs/screenshots/operator-browser-calling.png" alt="Call from the browser panel before any call, with the three step How to use, Browser line A selected and a line under each control" width="100%"><br><sub>Call from the browser: three steps, and a line under each control.</sub></td></tr>
 </table>
 
-The screenshots are from `npm run demo` (`npm run screenshots` retakes them), so they show the offline mock and fictional tenants, not a real Sent account. Each one is a 1280 by 800 window.
+The screenshots and the recording are from `npm run demo`, which runs offline against a local stand in for Sent with fictional tenants, not a real Sent account. They use the presentation view (`?view=present` on any console address), which leaves out the profile, agent and callback identifiers and adds one line below the page that says what the screens run on. `npm run screenshots` retakes the screenshots and `npm run demo:gif` the recording. Each screenshot is a 1280 by 800 window.
 
 ## How it works
 

@@ -322,3 +322,11 @@ mark.var { padding: 1px 6px; border-radius: 5px; background: var(--accent-soft);
   .copybox { flex-wrap: wrap; padding-left: 12px; }
   .copybox code { font-size: 14px; }
 }
+
+/* The presentation view (?view=present): see components/PresentView.tsx. */
+html[data-view="present"] .topbar { background: #fdfcfc; backdrop-filter: none; -webkit-backdrop-filter: none; }
+html[data-view="present"] .mode.sandbox { display: none; }
+html[data-view="present"] section[aria-labelledby="details-title"] dt:nth-of-type(-n+2), html[data-view="present"] section[aria-labelledby="details-title"] dt:nth-of-type(-n+2) + dd,
+html[data-view="present"] section[aria-labelledby="details-title"] dt:nth-of-type(6), html[data-view="present"] section[aria-labelledby="details-title"] dt:nth-of-type(6) + dd,
+html[data-view="present"] section[aria-labelledby="details-title"] .stack { display: none; }
+.present-note { margin: 56px 0 0; padding: 0 0 8px; color: var(--muted); font-size: 13px; text-align: center; }

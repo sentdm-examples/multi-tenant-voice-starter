@@ -4,6 +4,7 @@ import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { useLoad } from '@/lib/client/hooks';
 import type { PublicConfig } from '@/lib/client/types';
 import { ErrorNote, Loading } from './Feedback';
+import { PresentView } from './PresentView';
 import { Topbar } from './Topbar';
 
 interface ConfigState {
@@ -34,6 +35,7 @@ export function Shell({ tag, actions, children }: ShellProps) {
       </Topbar>
       <main id="main" className="frame">
         {children}
+        <PresentView />
       </main>
     </ConfigContext.Provider>
   );
