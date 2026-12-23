@@ -30,6 +30,10 @@ const WSS_MAX = 2048;
 export const RECENT_CALLS = 25;
 const RECONCILE_CALLS = 200;
 
+export const LIMIT_KEYS = ['maxConcurrentCalls', 'allowedCountries', 'maxCallSeconds'] as const;
+export const SETTING_KEYS = ['greeting', 'forwardNumber'] as const;
+export const hasAny = (body: Record<string, unknown>, keys: readonly string[]) => keys.some((key) => key in body);
+
 const bad = (message: string, code = 'invalid') => new ApiError(400, message, { code });
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined);
@@ -78,6 +82,23 @@ function parseNumber(value: unknown, field: string): string | null {
   if (!raw) return null;
   if (!isE164(raw)) throw bad(`${field} must be a phone number in E.164 format, such as +12125550100.`, 'invalid_number');
   return raw;
+}
+
+function parseSettings(tenant: TenantRow, input: Record<string, unknown>): { change: Partial<VoiceAgentSpec>; patch: TenantPatch } {
+  const change: Partial<VoiceAgentSpec> = {};
+  const patch: TenantPatch = {};
+  if (input.greeting !== undefined) {
+    const greeting = text(input.greeting) ?? null;
+    if (greeting && greeting.length > GREETING_MAX) throw bad(`The greeting can have at most ${GREETING_MAX} characters.`, 'invalid_greeting');
+    change.greeting = patch.greeting = greeting;
+  }
+  if (input.forwardNumber !== undefined) {
+    const forwardNumber = parseNumber(input.forwardNumber, 'The desk number');
+    if (tenant.routing === 'callback' && !forwardNumber) throw bad('Calls answered by this app need a desk number to ring.', 'forward_number_required');
+    change.forwardNumber = patch.forwardNumber = forwardNumber;
+  }
+  if (Object.keys(patch).length === 0) throw bad('Send a greeting or a desk number to change.', 'nothing_to_change');
+  return { change, patch };
 }
 
 const sentFailure = (err: unknown): ApiError => {
@@ -240,19 +261,7 @@ export function createTenants(deps: TenantsDeps) {
   // The desk and the greeting live on the agent too, and the desk is the fallback and the only transfer target.
   async function updateSettings(tenantId: string, input: Record<string, unknown>): Promise<TenantDetail> {
     const tenant = await require_(tenantId);
-    const change: Partial<VoiceAgentSpec> = {};
-    const patch: TenantPatch = {};
-    if (input.greeting !== undefined) {
-      const greeting = text(input.greeting) ?? null;
-      if (greeting && greeting.length > GREETING_MAX) throw bad(`The greeting can have at most ${GREETING_MAX} characters.`, 'invalid_greeting');
-      change.greeting = patch.greeting = greeting;
-    }
-    if (input.forwardNumber !== undefined) {
-      const forwardNumber = parseNumber(input.forwardNumber, 'The desk number');
-      if (tenant.routing === 'callback' && !forwardNumber) throw bad('Calls answered by this app need a desk number to ring.', 'forward_number_required');
-      change.forwardNumber = patch.forwardNumber = forwardNumber;
-    }
-    if (Object.keys(patch).length === 0) throw bad('Send a greeting or a desk number to change.', 'nothing_to_change');
+    const { change, patch } = parseSettings(tenant, input);
     if (tenant.agentId && tenant.profileId) {
       try {
         await profileOf(tenant).updateAgent(tenant.agentId, change);
@@ -261,6 +270,18 @@ export function createTenants(deps: TenantsDeps) {
       }
     }
     return detail((await store.updateTenant(tenant.id, patch, date())) ?? tenant);
+  }
+
+  // Both parts are checked before either is written, so a refused body changes nothing here or at Sent.
+  async function update(tenantId: string, input: Record<string, unknown>): Promise<TenantDetail> {
+    const tenant = await require_(tenantId);
+    const limits = hasAny(input, LIMIT_KEYS);
+    const settings = hasAny(input, SETTING_KEYS);
+    if (limits) parseLimits(input, config, limitsOf(tenant));
+    if (settings) parseSettings(tenant, input);
+    if (!settings) return updateLimits(tenantId, input);
+    if (limits) await updateLimits(tenantId, input);
+    return updateSettings(tenantId, input);
   }
 
   // Suspending takes effect here first, so this app turns calls away at once. Then Sent turns the number off, which also stops
@@ -392,7 +413,7 @@ export function createTenants(deps: TenantsDeps) {
     return { ok: true };
   }
 
-  return { create, retry, updateLimits, updateSettings, suspend: (tenantId: string) => setSuspended(tenantId, true), resume: (tenantId: string) => setSuspended(tenantId, false), refresh, reconcile, rotateCallbackSecret, testCallback, voiceToken, remove, detail };
+  return { create, retry, updateLimits, updateSettings, update, suspend: (tenantId: string) => setSuspended(tenantId, true), resume: (tenantId: string) => setSuspended(tenantId, false), refresh, reconcile, rotateCallbackSecret, testCallback, voiceToken, remove, detail };
 }
 
 export const sameLimits = (a: LimitsView, b: LimitsView): boolean =>

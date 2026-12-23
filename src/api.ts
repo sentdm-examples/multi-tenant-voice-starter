@@ -10,7 +10,7 @@ import { createSessionCodec } from './sessions';
 import { callView, buildSummary, usageView } from './views';
 import type { Store } from './store';
 import { EMPTY_USAGE } from './store';
-import type { Tenants } from './tenants';
+import { hasAny, LIMIT_KEYS, SETTING_KEYS, type Tenants } from './tenants';
 import type { Sent } from './sent';
 
 const LOGIN_FAILURES = 5;
@@ -45,10 +45,6 @@ const safeEqual = (a: string, b: string) => timingSafeEqual(digest(a), digest(b)
 const isJson = (req: Request) => (req.headers.get('content-type') ?? '').toLowerCase().split(';')[0]?.trim() === 'application/json';
 
 const notFound = () => json({ error: 'Not found.' }, 404);
-
-const LIMIT_KEYS = ['maxConcurrentCalls', 'allowedCountries', 'maxCallSeconds'] as const;
-const SETTING_KEYS = ['greeting', 'forwardNumber'] as const;
-const hasAny = (body: Record<string, unknown>, keys: readonly string[]) => keys.some((key) => key in body);
 
 export function createApi(deps: ApiDeps): Api {
   const { store, tenants, config, now } = deps;
@@ -139,10 +135,7 @@ export function createApi(deps: ApiDeps): Api {
       if (method === 'PATCH') {
         const body = await readJson(req);
         if (!hasAny(body, LIMIT_KEYS) && !hasAny(body, SETTING_KEYS)) throw new ApiError(400, 'Send maxConcurrentCalls, allowedCountries, maxCallSeconds, greeting or forwardNumber.', { code: 'nothing_to_change' });
-        let result = null;
-        if (hasAny(body, LIMIT_KEYS)) result = await tenants.updateLimits(tenantId, body);
-        if (hasAny(body, SETTING_KEYS)) result = await tenants.updateSettings(tenantId, body);
-        return json(result);
+        return json(await tenants.update(tenantId, body));
       }
       if (method === 'DELETE') return json(await tenants.remove(tenantId));
       return notFound();
