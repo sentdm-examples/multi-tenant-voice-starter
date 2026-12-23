@@ -103,7 +103,7 @@ npm run setup:webhook -- https://your-public-url --write-env
 ## Tested
 
 - Unit tests: 516, of which 513 pass and 3 skip on SQLite, and all 516 pass on Postgres 17 in CI. Lint, the prose lint, the typecheck and `npm audit` run on every push.
-- Browser suite: 173 Playwright tests pass in Chrome against the offline demo (17 skipped, 3.1 minutes), including an automated axe scan of every main page at desktop and phone width and an ARIA snapshot test of the tenant page.
+- Browser suite: 185 Playwright tests pass in Chrome against the offline demo (17 skipped, 2.9 minutes), including an automated axe scan of every main page at desktop and phone width and an ARIA snapshot test of the tenant page.
 - Other engines: a 9 test smoke subset passes in CI on Firefox, WebKit and WebKit with an iPhone 13 profile (job `e2e (firefox and webkit smoke)`). The iPhone 13 profile approximates Safari on iOS.
 - Real Sent, 2026-12-15 and 2026-12-16, scripted with headless Chrome: tenant lifecycle, signed callback and webhook, browser calls turned away by country and by limit.
 - Real Sent, 2026-12-20, with the owner: two Chrome windows heard both voices (speech played by fake microphones) and two real phone calls were answered. The stuck call rule was verified live that day.
