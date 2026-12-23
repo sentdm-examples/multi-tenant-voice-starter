@@ -180,7 +180,7 @@ The screenshots are from `npm run demo` (`npm run screenshots` retakes them), so
 One Next.js app serves the operator console, the JSON API, the voice callback and the webhook endpoint. Tenants, calls and processed event ids live in SQLite, or in Postgres when `DATABASE_URL` is set.
 
 <p align="center">
-  <picture><source media="(max-width: 600px)" srcset="docs/flow-narrow.svg"><img src="docs/flow.svg" alt="Five blocks joined by arrows: a caller dials a tenant's number, Sent asks your app, your app checks the country and the concurrent call limit, Sent connects the call or turns the caller away, and call events update the operator console." width="100%"></picture>
+  <picture><source media="(max-width: 600px)" srcset="docs/flow-narrow.svg"><img src="docs/flow.svg" alt="Sequence of one call across four lanes, Caller, Sent, Your app and Console: the caller dials a tenant's number, Sent asks your app, your app checks the country and the concurrent call limit and answers, Sent connects the call or turns the caller away, and call events update the console." width="100%"></picture>
 </p>
 
 1. The operator creates a tenant such as Maple Street Dental. The app inserts the tenant, creates a sender profile with an idempotency key, creates a voice agent under that profile with the tenant's limits, and turns calls on for a number with `callback_url` and `agent_id`. Each step is saved before the next, so a failed tenant retries from the step that failed.
